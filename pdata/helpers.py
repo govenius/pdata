@@ -15,7 +15,7 @@ from typing import Any
 
 def preprocess_snapshot(snap, delete_timestamps=True, convert_ndarrays=False):
   '''
-  Helper that preprocesses snapshots so that they are compatible with pdata/jsondiff.
+  Helper that preprocesses snapshots so that they are compatible with pdata/jsondiffr.
   In particular converts numpy arrays to regular Python lists, if requested.
   Also, optionally, deletes QCodes timestamp entries from a snapshot dict,
   i.e. dict entries of the form "ts": <str>.

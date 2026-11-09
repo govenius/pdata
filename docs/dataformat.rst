@@ -81,7 +81,7 @@ The header contains a version number for the ondisk format, encoded as
 `Semantic Versioning <https://semver.org/>`_. *New in ondisk format
 version 1.0.0.*
 
-The header contains the version numbers of the pdata, jsondiff, and
+The header contains the version numbers of the pdata, jsondiffr, and
 numpy packages as well as the version of Python, encoded as
 :code:`# <package>_version = <major>.<minor>.<patch>`. *New in ondisk
 format version 1.0.0.*
@@ -126,34 +126,15 @@ Optionally, this file may be compressed (.gz added to file name).
 snapshot.row-<n>.diff<m>.json
 +++++++++++++++++++++++++++++
 
-`jsondiff <https://pypi.org/project/jsondiff/>`_ of parameter changes,
+`jsondiffr <https://pypi.org/project/jsondiffr/>`_-generated diff of parameter changes,
 recorded when there were <n> data rows in tabular_data.dat. <m> is a
 simple counter, in case multiple diffs are created for the same row.
 
 Optionally, these files may be combined and compressed into a gzipped
 tarball (tar.gz added to file name).
 
-The diffs are always in the :code:`compact` format, and produced with
-:code:`marshal=True` and :code:`cls=pdata.helpers.PdataJSONDiffer` as
-options. The purpose of the custom JsonDiffer class is to handle Numpy
-ndarrays and lists of only scalars as complete blocks, which is
-important for maintaining reasonable speed.
-
-`jsondiff <https://pypi.org/project/jsondiff/>`_ documentation does
-not seem to include a clear specification of the format. We therefore
-specify it here.
-
-Compact jsondiff format with marshal=True
-*****************************************
-
-The diff between a source dict and a target dict consists of a
-structure of nested dictionaries and lists. Let us call a sequence of
-keys specifying a leaf node or a subset of nodes in that diff a
-"path".
-
-If the path does not contain :code:`$delete`, the target dict is
-obtained from the source dict by following the path up to the point where the source and
-target
+The diff format specification can be found in the
+`jsondiffr documentation <https://github.com/govenius/jsondiffr/blob/main/FORMAT.md>`_.
 
 log.txt
 +++++++

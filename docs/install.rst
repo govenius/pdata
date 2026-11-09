@@ -52,7 +52,7 @@ Requirements
 Required packages are listed in :file:`pyproject.toml`. Here are some of them:
 
   * `NumPy <http://www.numpy.org/>`_
-  * `jsondiff <https://pypi.org/project/jsondiff/>`_
+  * `jsondiffr <https://pypi.org/project/jsondiffr/>`_
   * `pytz <https://pypi.org/project/pytz/>`_
   * `uncertainties <https://pythonhosted.org/uncertainties/>`_
   *  `requests <https://pypi.org/project/requests/>`_, `ipykernel <https://pypi.org/project/ipykernel/>`_, `ipython <https://pypi.org/project/ipython/>`_, `notebook <https://pypi.org/project/notebook/>`_, `ipylab <https://github.com/jtpio/ipylab>`_ (for storing .ipynb measurement scripts)

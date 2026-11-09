@@ -52,7 +52,7 @@ detailed documentation of each function, see the :doc:`API page
           instrument parameters as a python dict object. Or more
           specifically, a dict compatible with `json
           <https://docs.python.org/3/library/json.html>`_ and
-          `jsondiff <https://pypi.org/project/jsondiff/>`_. In `QCoDeS
+          `jsondiffr <https://pypi.org/project/jsondiffr/>`_. In `QCoDeS
           <https://github.com/QCoDeS/Qcodes>`_ for example, you would
           use :code:`qcodes.station.Station.default.snapshot()`.
 
