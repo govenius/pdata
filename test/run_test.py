@@ -17,6 +17,9 @@ from pdata.procedural_data import run_measurement
 from pdata.analysis.dataview import DataView, PDataSingle
 from pdata.analysis.fast_parser import tabular_data_parser as tdp
 from pdata.analysis import dataexplorer
+from pdata.analysis.heatmap import (heatmap, resample_onto_regular_grid,
+                                    center_coordinates_to_edges, smallest_division, interp1d)
+from pdata.helpers import NumpyJSONEncoder, preprocess_snapshot
 
 def resonator_response(f, pwr, Qc=1e3, f0=6e9):
   """ Generate fake resonator S21 data, given a list of frequencies and a measurement power. """
@@ -25,6 +28,28 @@ def resonator_response(f, pwr, Qc=1e3, f0=6e9):
   return 1 - Q/Qc / (1 + 2j*Q*(f-f0)/f0)
 
 alphabet = "abcdefghijklmnopqrstuvwxyz"
+
+
+class _FakeSingle():
+  """ Minimal pdatasingle-like object to build lightweight DataViews in
+     unit tests without running a full measurement. """
+  def __init__(self, columns, units=None, comments=None,
+               name="fake", filename="fake.dat"):
+    self._cols = { k: np.asarray(v) for k, v in columns.items() }
+    self._units = { k: (units or {}).get(k, "") for k in self._cols }
+    self._comments = comments or []  # list of (data_row_no, comment_str)
+    self._name = name
+    self._filename = filename
+
+  def dimension_names(self): return list(self._cols.keys())
+  def dimension_units(self): return [ self._units[k] for k in self._cols ]
+  def name(self): return self._name
+  def filename(self): return self._filename
+  def npoints(self): return len(next(iter(self._cols.values())))
+  def comments(self): return self._comments
+  def settings(self, as_jsondiffr_values=False): return []
+  def __getitem__(self, dim): return self._cols[dim]
+
 
 class TestSavingAndAnalysis(unittest.TestCase):
 
@@ -996,6 +1021,233 @@ class TestFastParser(unittest.TestCase):
     self.assertEqual(footer["measurement_ended_at"], datetime.datetime(2023, 1, 22, 13, 7, 44, 551944))
     self.assertIsNone(np.testing.assert_array_equal(footer["snapshot_diffs_preceding_rows"], [0, 41, 82]))
     
+
+class TestHeatmap(unittest.TestCase):
+  """ Tests for the pure-numeric helpers in analysis/heatmap.py. """
+
+  def test_smallest_division(self):
+    self.assertAlmostEqual(smallest_division(np.array([0, 1, 2, 3])), 1.0)
+    self.assertAlmostEqual(smallest_division(np.array([3, 1, 0, 2])), 1.0)  # unsorted
+    self.assertAlmostEqual(smallest_division(np.array([0, 0.5, 2.0])), 0.5) # smallest wins
+    self.assertAlmostEqual(smallest_division(np.array([0, np.nan, 2.0])), 2.0) # NaN ignored
+    self.assertEqual(smallest_division(np.array([5.0])), np.inf)  # <2 finite points
+    self.assertEqual(smallest_division(np.array([2.0, 2.0, 2.0])), np.inf)  # all equal
+
+  def test_center_coordinates_to_edges(self):
+    edges = center_coordinates_to_edges(np.array([0.0, 1.0, 2.0]))
+    self.assertEqual(list(edges), [-0.5, 0.5, 1.5, 2.5])
+    # single value: dx defaults to 1
+    edges = center_coordinates_to_edges(np.array([5.0]))
+    self.assertEqual(list(edges), [4.5, 5.5])
+
+  def test_interp1d(self):
+    xp = np.array([0.0, 1.0, 2.0, 3.0])
+    fp = np.array([10.0, 20.0, 30.0, 40.0])
+    # nearest-neighbour within bounds
+    out = interp1d(np.array([0.4, 1.6]), xp, fp)
+    self.assertEqual(list(out), [10.0, 30.0])
+    # out of bounds -> nan
+    out = interp1d(np.array([5.0, -1.0, 1.0]), xp, fp)
+    self.assertTrue(np.isnan(out[0]))
+    self.assertTrue(np.isnan(out[1]))
+    self.assertAlmostEqual(out[2], 20.0)
+    # everything out of bounds -> all nan
+    out = interp1d(np.array([10.0, 20.0]), xp, fp)
+    self.assertTrue(np.all(np.isnan(out)))
+
+  def test_resample_onto_regular_grid(self):
+    x = np.linspace(0, 10, 11)
+    t0 = np.array([x, x*2.0])
+    t1 = np.array([x, x*2.0 + 1.0])
+    common_x, img = resample_onto_regular_grid([t0, t1])
+    self.assertEqual(img.shape, (2, len(common_x)))
+    self.assertAlmostEqual(img[0, 0], 0.0)
+    self.assertAlmostEqual(img[1, -1], 21.0)
+    # dx_min forces a coarser grid
+    _, img_coarse = resample_onto_regular_grid([t0, t1], dx_min=2.0)
+    self.assertLess(img_coarse.shape[1], img.shape[1])
+
+  def test_heatmap(self):
+    x = np.linspace(0, 4, 5)
+    traces = [ np.array([x, np.full(5, i*10.0)]) for i in (2, 0, 1) ]
+    slowvals = [ 20.0, 0.0, 10.0 ]
+    res = heatmap(traces, slowvals)
+    self.assertEqual(set(res.keys()),
+      {"img", "horizontal_axis", "vertical_axis",
+       "horizontal_axis_edges", "vertical_axis_edges"})
+    # traces are sorted by slow value
+    self.assertEqual(list(res["vertical_axis"]), [0.0, 10.0, 20.0])
+    self.assertAlmostEqual(res["img"][0, 0], 0.0)
+    self.assertAlmostEqual(res["img"][1, 0], 10.0)
+    self.assertAlmostEqual(res["img"][2, 0], 20.0)
+
+
+class TestVirtualDimension(unittest.TestCase):
+  """ add_virtual_dimension() branches and removal, not exercised by the
+     main reading tests (which only use from_set). """
+
+  def _dv(self):
+    return DataView(_FakeSingle({"x": np.arange(6, dtype=float)},
+                                units={"x": ""}))
+
+  def test_comment_regex(self):
+    d = DataView(_FakeSingle({"x": np.arange(6.0)},
+                             comments=[(0, "power 10"), (3, "power 20")]))
+    d.add_virtual_dimension("pwr", units="dBm",
+                            comment_regex="power ([0-9]+)", dtype=float)
+    self.assertEqual(list(d["pwr"]), [10.0]*3 + [20.0]*3)
+
+  def test_comment_regex_with_preparser(self):
+    d = DataView(_FakeSingle({"x": np.arange(6.0)},
+                             comments=[(0, "gain 3x"), (3, "gain 5x")]))
+    d.add_virtual_dimension("gain", comment_regex="gain ([0-9]+)x",
+                            dtype=float, preparser=int)
+    self.assertEqual(list(d["gain"]), [3.0]*3 + [5.0]*3)
+
+  def test_fn_cached(self):
+    d = self._dv()
+    d.add_virtual_dimension("dbl", fn=lambda dv: 2.0*dv["x"])
+    self.assertEqual(list(d["dbl"]), [0, 2, 4, 6, 8, 10])
+
+  def test_fn_uncached(self):
+    d = self._dv()
+    d.add_virtual_dimension("dbl", fn=lambda dv: 2.0*dv["x"],
+                            cache_fn_values=False)
+    self.assertEqual(list(d["dbl"]), [0, 2, 4, 6, 8, 10])
+
+  def test_arr(self):
+    d = self._dv()
+    d.add_virtual_dimension("tag", arr=["a", "b", "c", "d", "e", "f"])
+    self.assertEqual(list(d["tag"]), ["a", "b", "c", "d", "e", "f"])
+
+  def test_return_result(self):
+    d = self._dv()
+    out = d.add_virtual_dimension("tmp", arr=np.arange(6.0), return_result=True)
+    self.assertEqual(list(out), [0, 1, 2, 3, 4, 5])
+    self.assertNotIn("tmp", d.dimensions())  # not registered
+
+  def test_remove_virtual_dimension(self):
+    d = self._dv()
+    d.add_virtual_dimension("dbl", fn=lambda dv: 2.0*dv["x"])
+    self.assertIn("dbl", d.dimensions())
+    d.remove_virtual_dimension("dbl")
+    self.assertNotIn("dbl", d.dimensions())
+    # removing a missing dimension only logs a warning, does not raise
+    d.remove_virtual_dimension("does_not_exist")
+
+  def test_remove_virtual_dimensions(self):
+    d = self._dv()
+    d.add_virtual_dimension("a", fn=lambda dv: dv["x"])
+    d.add_virtual_dimension("b", fn=lambda dv: dv["x"] + 1)
+    d.remove_virtual_dimensions()
+    self.assertNotIn("a", d.dimensions())
+    self.assertNotIn("b", d.dimensions())
+    self.assertIn("x", d.dimensions())  # real column survives
+
+
+class TestMaskAPI(unittest.TestCase):
+  """ DataView mask / sweep / single-value-parameter API. """
+
+  def _dv(self, n=6):
+    return DataView(_FakeSingle({"x": np.arange(n, dtype=float)}))
+
+  def test_push_pop_mask(self):
+    d = self._dv()
+    d.push_mask([True, True, False, False, False, False])  # mask rows 0,1
+    self.assertEqual(list(d.mask()), [True, True, False, False, False, False])
+    popped = d.pop_mask()
+    self.assertEqual(list(d.mask()), [False]*6)  # previous mask restored
+    self.assertEqual(list(popped), [False]*6)
+
+  def test_pop_empty_stack_raises(self):
+    with self.assertRaises(Exception):
+      self._dv().pop_mask()
+
+  def test_continuous_ranges(self):
+    d = self._dv(5)
+    d.mask_rows([False, True, True, False, False])  # mask rows 1,2
+    self.assertEqual(list(d.continuous_ranges()), [(0, 1), (3, 5)])
+    self.assertEqual(list(d.continuous_ranges(masked_ranges=True)), [(1, 3)])
+    # a mask touching both ends
+    d2 = self._dv(4)
+    d2.mask_rows([True, False, False, True])  # mask rows 0,3
+    self.assertEqual(list(d2.continuous_ranges(masked_ranges=True)), [(0, 1), (3, 4)])
+    self.assertEqual(list(d2.continuous_ranges()), [(1, 3)])
+
+  def test_mask_sweeps(self):
+    x = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]  # 3 monotonic sweeps of 4
+    d = DataView(_FakeSingle({"x": x}))
+    d.mask_sweeps("x", 1)  # mask the middle sweep
+    self.assertEqual(list(d["x"]), [0, 1, 2, 3, 0, 1, 2, 3])
+
+  def test_unmask_sweeps(self):
+    x = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]
+    d = DataView(_FakeSingle({"x": x}))
+    d.unmask_sweeps("x", 1)  # keep only the middle sweep
+    self.assertEqual(list(d["x"]), [0, 1, 2, 3])
+
+  def test_single_valued_parameter(self):
+    d = self._dv()
+    d.add_virtual_dimension("const", arr=np.full(6, 7.0))
+    self.assertEqual(d.single_valued_parameter("const"), 7.0)
+    with self.assertRaises(AssertionError):
+      d.single_valued_parameter("x")  # not single valued
+
+  def test_all_single_valued_parameters(self):
+    d = self._dv()
+    d.add_virtual_dimension("const", arr=np.full(6, 7.0))
+    params = d.all_single_valued_parameters()
+    self.assertEqual(params["const"], 7.0)
+    self.assertNotIn("x", params)  # distinct values -> excluded
+
+
+class TestNumpyJSONEncoder(unittest.TestCase):
+  """ Non-obvious branches of helpers.NumpyJSONEncoder. """
+
+  def _enc(self, obj):
+    import json
+    return json.loads(json.dumps(obj, cls=NumpyJSONEncoder))
+
+  def test_numpy_scalar(self):
+    self.assertEqual(self._enc(np.int64(5)), 5)
+    self.assertAlmostEqual(self._enc(np.float64(1.5)), 1.5)
+
+  def test_ndarray(self):
+    self.assertEqual(self._enc(np.array([1, 2, 3])), [1, 2, 3])
+
+  def test_complex(self):
+    self.assertEqual(self._enc(1.0 + 2.0j),
+                     {"__dtype__": "complex", "re": 1.0, "im": 2.0})
+    self.assertEqual(self._enc(np.complex128(1.0 + 2.0j)),
+                     {"__dtype__": "complex", "re": 1.0, "im": 2.0})
+
+  def test_ufloat(self):
+    import uncertainties
+    self.assertEqual(self._enc(uncertainties.ufloat(1.0, 0.1)),
+                     {"__dtype__": "UFloat", "nominal_value": 1.0, "std_dev": 0.1})
+
+  def test_jsonencoder_method(self):
+    class WithEncoder:
+      def _JSONEncoder(self): return {"custom": "value"}
+    self.assertEqual(self._enc(WithEncoder()), {"custom": "value"})
+
+  def test_pickle_protocol(self):
+    class Point:
+      def __init__(self, x, y): self.x, self.y = x, y
+      def __getnewargs__(self): return (self.x, self.y)
+    self.assertEqual(self._enc(Point(1, 2)),
+                     {"__class__": "Point", "__args__": [1, 2]})
+
+  def test_userdict(self):
+    import collections
+    self.assertEqual(self._enc(collections.UserDict({"a": 1, "b": 2})),
+                     {"a": 1, "b": 2})
+
+  def test_str_fallback(self):
+    class Opaque: pass
+    obj = Opaque()
+    self.assertEqual(self._enc(obj), str(obj))
+
 
 if __name__ == '__main__':
   unittest.main(exit=False)
