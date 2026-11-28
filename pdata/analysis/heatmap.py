@@ -93,11 +93,17 @@ def center_coordinates_to_edges(x):
   """Given a list of 1D pixel coordinates, return the corresponding
      pixel edge coordinates.
   """
-  edges = np.zeros(len(x) + 1) + np.nan
-  dx = np.diff(x) if len(x)>1 else 1.
-  edges[0] = x[0] - dx[0]/2 # <-- leftmost edge
-  edges[1:-1] = x[:-1] + dx/2 # <-- all the right edges, except the last one
-  edges[-1] = x[-1] + dx[-1]/2 # <-- rightmost edge
+  x = np.asarray(x)
+  n = len(x)
+  edges = np.zeros(n + 1) + np.nan
+  if n > 1:
+    dx = np.diff(x)
+    edges[0] = x[0] - dx[0]/2 # <-- leftmost edge
+    edges[1:-1] = x[:-1] + dx/2 # <-- all the right edges, except the last one
+    edges[-1] = x[-1] + dx[-1]/2 # <-- rightmost edge
+  else:
+    edges[0] = x[0] - 0.5
+    edges[-1] = x[0] + 0.5
   return edges
 
 def smallest_division(xvals):
