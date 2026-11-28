@@ -796,27 +796,26 @@ class DataView():
 
     def push_mask(self, mask, unmask_instead = False):
         '''
-        Same as mask_rows(), but also pushes the mask to a 'mask stack'.
-        Handy for temporary masks e.g. inside loops.
-        See also pop_mask().
+        Same as mask_rows(), but also pushes the previous mask to a 'mask stack'.
+        Handy for temporary masks e.g. inside loops, as you can restore the previous mask with pop_mask().
         '''
         self._mask_stack.append(self.mask())
         self.mask_rows(mask, unmask_instead = unmask_instead)
 
     def pop_mask(self):
         '''
-        Pop the topmost mask from the mask stack,
-        set previous mask in the stack as current one
-        and return the popped mask.
-        Raises an exception if trying to pop an empty stack.
+        Set previous mask in the mask stack as current one,
+        and return the mask that was current before the pop.
+        Raises an exception if no previous mask exists in the mask stack.
         '''
+        current_mask = self.mask()
         try:
           previous_mask = self._mask_stack.pop()
         except IndexError as e:
           raise Exception("Trying to pop empty mask stack: %s" % e)
 
         self.set_mask(previous_mask)
-        return previous_mask
+        return current_mask
 
     def remove_masked_rows_permanently(self):
         '''

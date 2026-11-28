@@ -1157,7 +1157,7 @@ class TestMaskAPI(unittest.TestCase):
     self.assertEqual(list(d.mask()), [True, True, False, False, False, False])
     popped = d.pop_mask()
     self.assertEqual(list(d.mask()), [False]*6)  # previous mask restored
-    self.assertEqual(list(popped), [False]*6)
+    self.assertEqual(list(popped), [True, True, False, False, False, False])
 
   def test_pop_empty_stack_raises(self):
     with self.assertRaises(Exception):
