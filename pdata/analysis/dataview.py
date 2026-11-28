@@ -732,15 +732,19 @@ class DataView():
         '''
         Returns a list of (start,stop) tuples that indicate continuous ranges of (un)masked data.
         '''
-        m = self.mask() * (-1 if masked_ranges else 1)
-        
-        dm = m[1:] - m[:-1]
-        starts = 1+np.where(dm < 0)[0]
-        stops = 1+np.where(dm > 0)[0]
+        # m[i] == 1 if row i belongs to the requested range type
+        # (masked rows if masked_ranges, otherwise the unmasked rows).
+        m = self.mask().astype(int)
+        if not masked_ranges:
+            m = 1 - m
 
-        if not m[0]:
+        dm = m[1:] - m[:-1]
+        starts = 1+np.where(dm > 0)[0]
+        stops = 1+np.where(dm < 0)[0]
+
+        if m[0]:
             starts = np.concatenate(( [0], starts ))
-        if not m[-1]:
+        if m[-1]:
             stops = np.concatenate(( stops, [len(m)] ))
 
         return zip(starts, stops)
