@@ -27,9 +27,9 @@ def preprocess_snapshot(snap, delete_timestamps=True, convert_ndarrays=False):
       if isinstance(d[k], (collections.abc.Mapping, collections.abc.Sequence)) and not isinstance(d[k], str):
         preprocesss_dict(d[k])
       elif convert_ndarrays and isinstance(d[k], np.ndarray):
-        # jsondiff doesn't handle ndarrays by default, but the custom
-        # PdataJSONDiffer below does, so this conversion is no longer
-        # needed and is disabled by default.
+        # NumpyJSONEncoder (used when serializing snapshots) already
+        # converts ndarrays to lists, so this explicit conversion is
+        # redundant and disabled by default.
         d[k] = d[k].tolist()
       elif delete_timestamps and k=="ts" and isinstance(d[k], str):
         del d[k] # QCodes updates these very often
