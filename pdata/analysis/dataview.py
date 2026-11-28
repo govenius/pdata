@@ -949,15 +949,19 @@ class DataView():
         '''
         Mask entire sweeps (see divide_into_sweeps()).
 
-        sl can be a single integer or any slice object compatible with a 1D numpy.ndarray (list of sweeps).
+        sl can be a single integer or any slice object suitable for
+        indexing a list of sweeps (as returned by divide_into_sweeps).
 
         unmask_instead -- unmask the specified sweeps instead, mask everything else
+
         '''
         sweeps = self.divide_into_sweeps(sweep_dimension)
         row_mask = np.zeros(len(self[sweep_dimension]), dtype=bool)
-        for start,stop in ([sweeps[sl]] if isinstance(sl, int) else sweeps[sl]):
-            logging.debug("%smasking start: %d, stop %d" % ('un' if unmask_instead else '',start, stop))
-            row_mask[start:stop] = True
+        sel = sweeps[sl]
+        sel = [sel] if isinstance(sel, slice) else sel
+        for s in sel:
+            logging.debug("%smasking start: %d, stop %d" % ('un' if unmask_instead else '', s.start, s.stop))
+            row_mask[s.start:s.stop] = True
         self.mask_rows(~row_mask if unmask_instead else row_mask)
 
 
@@ -965,7 +969,8 @@ class DataView():
         '''
         Mask all rows except the specified sweeps (see divide_into_sweeps()).
 
-        sl can be a single integer or any slice object compatible with a 1D numpy.ndarray (list of sweeps).
+        sl can be a single integer or any slice object suitable for
+        indexing a list of sweeps (as returned by divide_into_sweeps).
         '''
         self.mask_sweeps(sweep_dimension, sl, unmask_instead=True)
 

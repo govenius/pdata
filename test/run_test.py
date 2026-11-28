@@ -35,7 +35,7 @@ class _FakeSingle():
      unit tests without running a full measurement. """
   def __init__(self, columns, units=None, comments=None,
                name="fake", filename="fake.dat"):
-    self._cols = { k: np.asarray(v) for k, v in columns.items() }
+    self._cols = { k: np.asarray(v).copy() for k, v in columns.items() }
     self._units = { k: (units or {}).get(k, "") for k in self._cols }
     self._comments = comments or []  # list of (data_row_no, comment_str)
     self._name = name
@@ -1179,12 +1179,24 @@ class TestMaskAPI(unittest.TestCase):
     d = DataView(_FakeSingle({"x": x}))
     d.mask_sweeps("x", 1)  # mask the middle sweep
     self.assertEqual(list(d["x"]), [0, 1, 2, 3, 0, 1, 2, 3])
+    self.assertEqual(list(d.mask()), [False]*4 + [True]*4 + [False]*4)
+
+    d = DataView(_FakeSingle({"x": x}))
+    d.mask_sweeps("x", slice(1,None))  # mask all but first sweep
+    self.assertEqual(list(d["x"]), [0, 1, 2, 3])
+    self.assertEqual(list(d.mask()), [False]*4 + [True]*4 + [True]*4)
 
   def test_unmask_sweeps(self):
     x = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]
     d = DataView(_FakeSingle({"x": x}))
     d.unmask_sweeps("x", 1)  # keep only the middle sweep
     self.assertEqual(list(d["x"]), [0, 1, 2, 3])
+    self.assertEqual(list(d.mask()), [True]*4 + [False]*4 + [True]*4)
+
+    d = DataView(_FakeSingle({"x": x}))
+    d.unmask_sweeps("x", slice(1,None))  # keep all but first sweep
+    self.assertEqual(list(d["x"]), [0, 1, 2, 3, 0, 1, 2, 3])
+    self.assertEqual(list(d.mask()), [True]*4 + [False]*4 + [False]*4)
 
   def test_single_valued_parameter(self):
     d = self._dv()
