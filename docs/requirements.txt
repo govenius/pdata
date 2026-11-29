@@ -1,5 +1,5 @@
 # Specify the dependencies needed for builing the documentation
-# List the same dependencies here as in ../setup.cfg
+# List the same dependencies here as in ../pyproject.toml
 # (not sure if there's a more elegant way to read these directly from there)
 numpy
 jsondiffr

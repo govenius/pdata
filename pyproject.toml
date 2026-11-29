@@ -1,8 +1,54 @@
 [build-system]
 requires = [
-    "setuptools>=61",
+    "setuptools>=77",
     "wheel",
     "numpy",
     "cython",
 ]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdata"
+dynamic = ["version"]
+description = "Simple-to-understand and robust data storage for experimental data"
+readme = "README.rst"
+license = "MIT"
+authors = [
+    { name = "Joonas Govenius" },
+]
+urls = { Homepage = "https://pdata.readthedocs.io/" }
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
+requires-python = ">=3.8"
+dependencies = [
+    "numpy",
+    "jsondiffr",
+    "pandas",
+    "pytz",
+    "python-dateutil",
+    "requests",
+    "ipykernel",
+    "ipython",
+    "ipympl",
+    "ipylab",
+    "notebook",
+    "ipywidgets",
+    "matplotlib",
+    "uncertainties",
+    "xarray",
+    "jinja2",
+]
+
+[tool.setuptools]
+packages = ["pdata", "pdata.analysis"]
+
+[tool.setuptools.dynamic]
+version = { attr = "pdata._metadata.__version__" }
+
+[tool.setuptools.package-data]
+pdata = [
+    "static/*.css",
+    "static/*.html",
+]

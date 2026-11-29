@@ -16,7 +16,7 @@ from setuptools import setup
 from setuptools.extension import Extension
 import numpy
 
-# Most input to setup(...) comes from setup.cfg, but Cython
+# Most input to setup(...) comes from pyproject.toml, but Cython
 # dependencies are specified here (probably more elegant ways exist).
 from Cython.Build import cythonize
 

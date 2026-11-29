@@ -37,7 +37,7 @@ pip install
 
 If you're not using Conda, download the latest version from `qithub
 <https://github.com/govenius/pdata>`_ and install with pip. That is,
-run this in the root folder where :file:`setup.cfg` is::
+run this in the root folder where :file:`pyproject.toml` is::
 
   pip install .
 
@@ -49,7 +49,7 @@ Alternatively, you can disable :code:`fast_parser` by setting
 Requirements
 ------------
 
-Required packages are listed in :file:`setup.cfg`. Here are some of them:
+Required packages are listed in :file:`pyproject.toml`. Here are some of them:
 
   * `NumPy <http://www.numpy.org/>`_
   * `jsondiff <https://pypi.org/project/jsondiff/>`_
