@@ -1014,7 +1014,7 @@ class DataView():
           fn            -- the function applied to the DataView object, i.e self[name] returns fn(self)
           arr           -- specify the column directly as an array, i.e. self[name] returns arr
           comment_regex -- for each row, take the value from the last match in a comment, otherwise np.NaN. Should be a regex string.
-          from_set      -- for each row, take the value from the corresponding snapshot file. Specify as a tuple that indexes the settings dict ("instrument_name", "parameter_name", ...).
+          from_set      -- for each row, take the value from the corresponding snapshot file. Specify as a tuple/list that indexes the settings dict ("instrument_name", "parameter_name", ...).
 
           Other options:
 
@@ -1031,7 +1031,10 @@ class DataView():
           assert len(arr) == len(self._mask), f'len(arr)={len(arr)} must be the same as the length of the existing data columns ({len(self._mask)}).'
 
         if from_set is not None:
-            assert self._settings is not None, 'snapshot files were not successfully parsed during dataview initialization.'
+          assert self._settings is not None, 'snapshot files were not successfully parsed during dataview initialization.'
+
+          if isinstance(from_set, list):
+            from_set = tuple(from_set)
 
         if comment_regex is not None or from_set is not None:
             # construct the column by parsing the comments or snapshots
