@@ -13,17 +13,23 @@ class TestNumpyJSONEncoder(unittest.TestCase):
     return json.loads(json.dumps(obj, cls=NumpyJSONEncoder))
 
   def test_numpy_scalar(self):
-    self.assertEqual(self._enc(np.int64(5)), 5)
-    self.assertAlmostEqual(self._enc(np.float64(1.5)), 1.5)
+    for value, expected in [(np.int64(5), 5), (np.float64(1.5), 1.5)]:
+      with self.subTest(value=value):
+        self.assertEqual(self._enc(value), expected)
 
   def test_ndarray(self):
-    self.assertEqual(self._enc(np.array([1, 2, 3])), [1, 2, 3])
+    for arr, expected in [
+      (np.array([1, 2, 3]), [1, 2, 3]),
+      (np.array([[1.0, 2.0], [3.0, 4.0]]), [[1.0, 2.0], [3.0, 4.0]]),
+    ]:
+      with self.subTest(arr=arr):
+        self.assertEqual(self._enc(arr), expected)
 
   def test_complex(self):
-    self.assertEqual(self._enc(1.0 + 2.0j),
-                     {"__dtype__": "complex", "re": 1.0, "im": 2.0})
-    self.assertEqual(self._enc(np.complex128(1.0 + 2.0j)),
-                     {"__dtype__": "complex", "re": 1.0, "im": 2.0})
+    expected = {"__dtype__": "complex", "re": 1.0, "im": 2.0}
+    for value in [1.0 + 2.0j, np.complex128(1.0 + 2.0j)]:
+      with self.subTest(value=value):
+        self.assertEqual(self._enc(value), expected)
 
   def test_ufloat(self):
     import uncertainties

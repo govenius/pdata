@@ -37,144 +37,80 @@ class TestFastParser(unittest.TestCase):
     self.assert_float_equality(compl0.imag, imag)
 
   def test_int_parsing(self):
-    self.assertEqual(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"314\n", dtypes=[int]) ),
-                               314)
-    self.assertEqual(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"-314\n", dtypes=[int]) ),
-                               -314)
-    self.assertEqual(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"-1\n", dtypes=[int]) ),
-                               -1)
-    self.assertEqual(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"0\n", dtypes=[int]) ),
-                               0)
-    self.assertEqual(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"1\n", dtypes=[int]) ),
-                               1)
-    self.assertEqual(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"314159265358979323\n", dtypes=[int]) ),
-                               314159265358979323)
-    self.assertEqual(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"-314159265358979323\n", dtypes=[int]) ),
-                               -314159265358979323)
+    cases = [
+      (b"314", 314),
+      (b"-314", -314),
+      (b"-1", -1),
+      (b"0", 0),
+      (b"1", 1),
+      (b"314159265358979323", 314159265358979323),
+      (b"-314159265358979323", -314159265358979323),
+    ]
+    for text, expected in cases:
+      with self.subTest(text=text):
+        self.assertEqual(self.get_single_col_single_val(
+          tdp.parse_tabular_data(text + b"\n", dtypes=[int]) ),
+          expected)
 
   def test_float_parsing(self):
-    # Standard cases
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"3.14159265359e0\n", dtypes=[float]) ),
-                               3.14159265359)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"3.14159265359\n", dtypes=[float]) ),
-                               3.14159265359)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"6.93147180560e-1\n", dtypes=[float]) ),
-                               6.93147180560e-1)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"6.93147180560e-30\n", dtypes=[float]) ),
-                               6.93147180560e-30)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"6.93147180560e30\n", dtypes=[float]) ),
-                               6.93147180560e30)
-
-    # Integers
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"314\n", dtypes=[float]) ),
-                               314.)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"314e0\n", dtypes=[float]) ),
-                               314.)
-
-    # Zeros
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"0.0\n", dtypes=[float]) ),
-                               0.)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"-0.0\n", dtypes=[float]) ),
-                               -0.)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"0\n", dtypes=[float]) ),
-                               0.)
-
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"-0\n", dtypes=[float]) ),
-                               -0.)
-
-    # More sig. figs than double precision can hold (~16)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"3.1415926535897932384626433e0\n", dtypes=[float]) ),
-                               3.1415926535897932384626433)
-
-    # NaN's, inf's
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"nan\n", dtypes=[float]) ),
-                               np.nan)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"NAN\n", dtypes=[float]) ),
-                               np.nan)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"NaN\n", dtypes=[float]) ),
-                               np.nan)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"inf\n", dtypes=[float]) ),
-                               np.inf)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"INF\n", dtypes=[float]) ),
-                               np.inf)
-    self.assert_float_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"-inf\n", dtypes=[float]) ),
-                               -np.inf)
+    # (input text, expected value)
+    cases = [
+      # Standard cases
+      (b"3.14159265359e0", 3.14159265359),
+      (b"3.14159265359", 3.14159265359),
+      (b"6.93147180560e-1", 6.93147180560e-1),
+      (b"6.93147180560e-30", 6.93147180560e-30),
+      (b"6.93147180560e30", 6.93147180560e30),
+      # Integers
+      (b"314", 314.),
+      (b"314e0", 314.),
+      # Zeros
+      (b"0.0", 0.),
+      (b"-0.0", -0.),
+      (b"0", 0.),
+      (b"-0", -0.),
+      # More sig. figs than double precision can hold (~16)
+      (b"3.1415926535897932384626433e0", 3.1415926535897932384626433),
+      # NaN's, inf's
+      (b"nan", np.nan),
+      (b"NAN", np.nan),
+      (b"NaN", np.nan),
+      (b"inf", np.inf),
+      (b"INF", np.inf),
+      (b"-inf", -np.inf),
+    ]
+    for text, expected in cases:
+      with self.subTest(text=text):
+        self.assert_float_equality(self.get_single_col_single_val(
+          tdp.parse_tabular_data(text + b"\n", dtypes=[float]) ),
+          expected)
 
   def test_complex_parsing(self):
-    # Standard cases
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"3.14159265359e0+6.93147180560e-1j\n", dtypes=[complex]) ),
-                               3.14159265359, 6.93147180560e-1)
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"3.14159265359e0-6.93147180560e-1j\n", dtypes=[complex]) ),
-                               3.14159265359, -6.93147180560e-1)
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"-3.14159265359e0-6.93147180560e-1j\n", dtypes=[complex]) ),
-                               -3.14159265359, -6.93147180560e-1)
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"-3.14159265359e0+6.93147180560e-1j\n", dtypes=[complex]) ),
-                               -3.14159265359, 6.93147180560e-1)
-
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"3.14159265359e0+123j\n", dtypes=[complex]) ),
-                               3.14159265359, 123.)
-
-    # Implicitly zero real or imag part
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"3.14159265359e0\n", dtypes=[complex]) ),
-                               3.14159265359, 0)
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"3.14159265359e0j\n", dtypes=[complex]) ),
-                               0., 3.14159265359)
-
-    # NaN's, inf's
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"nan-6.93147180560e-1j\n", dtypes=[complex]) ),
-                               np.nan, -6.93147180560e-1)
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"3.14159265359e0+nanj\n", dtypes=[complex]) ),
-                               3.14159265359, np.nan)
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"nan+nanj\n", dtypes=[complex]) ),
-                               np.nan, np.nan)
-
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"inf-6.93147180560e-1j\n", dtypes=[complex]) ),
-                               np.inf, -6.93147180560e-1)
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"3.14159265359e0+infj\n", dtypes=[complex]) ),
-                               3.14159265359, np.inf)
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"inf+infj\n", dtypes=[complex]) ),
-                               np.inf, np.inf)
-    self.assert_complex_equality(self.get_single_col_single_val(
-      tdp.parse_tabular_data(b"-inf-infj\n", dtypes=[complex]) ),
-                               -np.inf, -np.inf)
+    # (input text, expected real, expected imag)
+    cases = [
+      # Standard cases
+      (b"3.14159265359e0+6.93147180560e-1j", 3.14159265359, 6.93147180560e-1),
+      (b"3.14159265359e0-6.93147180560e-1j", 3.14159265359, -6.93147180560e-1),
+      (b"-3.14159265359e0-6.93147180560e-1j", -3.14159265359, -6.93147180560e-1),
+      (b"-3.14159265359e0+6.93147180560e-1j", -3.14159265359, 6.93147180560e-1),
+      (b"3.14159265359e0+123j", 3.14159265359, 123.),
+      # Implicitly zero real or imag part
+      (b"3.14159265359e0", 3.14159265359, 0),
+      (b"3.14159265359e0j", 0., 3.14159265359),
+      # NaN's, inf's
+      (b"nan-6.93147180560e-1j", np.nan, -6.93147180560e-1),
+      (b"3.14159265359e0+nanj", 3.14159265359, np.nan),
+      (b"nan+nanj", np.nan, np.nan),
+      (b"inf-6.93147180560e-1j", np.inf, -6.93147180560e-1),
+      (b"3.14159265359e0+infj", 3.14159265359, np.inf),
+      (b"inf+infj", np.inf, np.inf),
+      (b"-inf-infj", -np.inf, -np.inf),
+    ]
+    for text, real, imag in cases:
+      with self.subTest(text=text):
+        self.assert_complex_equality(self.get_single_col_single_val(
+          tdp.parse_tabular_data(text + b"\n", dtypes=[complex]) ),
+          real, imag)
 
   def test_multiple_cols_and_rows(self):
     nrows = 10000
