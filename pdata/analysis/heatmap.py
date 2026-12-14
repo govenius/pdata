@@ -79,7 +79,7 @@ def resample_onto_regular_grid(traces, dx_min=None):
     cols_in_trace = int(1 + np.real(sorted_trace[-1,0] - sorted_trace[0,0])/dx)
 
     if cols_in_trace == 1:
-      img[i,first_col] = sorted_trace[:,1]
+      img[i,first_col] = sorted_trace[0,1]
     else:
       img[i,first_col:first_col+cols_in_trace] = interp1d(
         np.real(sorted_trace[0,0]) + dx*np.arange(cols_in_trace),

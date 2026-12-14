@@ -73,8 +73,7 @@ def save_notebook():
 
   except ImportError:
     # This works in Jupyter Notebook
-    from IPython.display import Javascript
-    from IPython.core.display import display
+    from IPython.display import Javascript, display
 
     display(Javascript('''
       require(["base/js/namespace"],function(Jupyter) {

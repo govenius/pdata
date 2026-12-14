@@ -66,3 +66,40 @@ class TestHeatmap(unittest.TestCase):
     self.assertAlmostEqual(res["img"][2, 0], 20.0)
 
 
+
+  def test_resample_single_point_traces(self):
+    # All traces have a single point: dx cannot be determined, falls
+    # back to dx = 1.
+    x, img = resample_onto_regular_grid([ np.array([[5.0], [10.0]]) ])
+    self.assertEqual(list(x), [5.0])
+    self.assertEqual(img.shape, (1, 1))
+    self.assertAlmostEqual(img[0, 0], 10.0)
+
+  def test_resample_mixed_single_point_trace(self):
+    # A single-point trace alongside a regular one: dx comes from the
+    # regular trace, and the single point lands on the nearest pixel.
+    x, img = resample_onto_regular_grid([ np.array([[5.0], [10.0]]),
+                                          np.array([[4.0, 6.0], [20.0, 30.0]]) ])
+    self.assertEqual(list(x), [4.0, 6.0])
+    self.assertEqual(img.shape, (2, 2))
+    self.assertAlmostEqual(img[1, 0], 20.0)
+    self.assertAlmostEqual(img[1, 1], 30.0)
+    self.assertAlmostEqual(img[0, 0], 10.0)
+    self.assertTrue(np.isnan(img[0, 1]))
+
+  def test_resample_complex_x_with_zero_imaginary(self):
+    # A complex dtype x coordinate with zero imaginary part is treated
+    # as a real coordinate (can happen if y is complex).
+    x, img = resample_onto_regular_grid([ np.array([[4.0+0j, 6.0+0j], [20.0, 30.0]]) ])
+    self.assertEqual(list(x), [4.0, 6.0])
+    self.assertTrue(np.all(np.isreal(x)))
+    self.assertAlmostEqual(img[0, 0], 20.0)
+
+  def test_heatmap_single_point_traces(self):
+    res = heatmap([ np.array([[1.0], [10.0]]), np.array([[2.0], [20.0]]) ],
+                  [0.0, 1.0])
+    self.assertEqual(res["img"].shape, (2, 2))
+    self.assertAlmostEqual(res["img"][0, 0], 10.0)
+    self.assertAlmostEqual(res["img"][1, 1], 20.0)
+    self.assertTrue(np.isnan(res["img"][0, 1]))
+    self.assertTrue(np.isnan(res["img"][1, 0]))
