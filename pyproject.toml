@@ -52,3 +52,13 @@ pdata = [
     "static/*.css",
     "static/*.html",
 ]
+
+[tool.coverage.run]
+# Measure the installed pdata package (Python sources; the compiled
+# fast_parser C extension cannot be line-traced and is simply absent).
+source = ["pdata"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
