@@ -20,12 +20,12 @@ Testing
 -------
 
 pdata includes basic integration tests that verify high-level
-functionality (see :file:`test/run_tests.py`). **Please run these
-tests whenever you create a commit/pull request**, to double check
-that you did not accidentally break something::
+functionality (see the test files in :file:`test/`). **Please run
+these tests whenever you create a commit/pull request**, to double
+check that you did not accidentally break something::
 
   cd test
-  python run_tests.py
+  python -m unittest discover -s . -p "test_*.py"
 
 Ideally, pull requests addressing bugs would include a new regression
 test that fails (passes) before (after) your fix.

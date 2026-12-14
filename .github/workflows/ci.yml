@@ -36,4 +36,4 @@ jobs:
 
       - name: Run Python tests
         working-directory: test
-        run: python run_test.py
+        run: python -m unittest discover -s . -p "test_*.py"
