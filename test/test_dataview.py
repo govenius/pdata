@@ -664,3 +664,321 @@ class TestMaskAPI(unittest.TestCase):
     self.assertEqual(params["const"], 7.0)
     self.assertNotIn("x", params)  # distinct values -> excluded
 
+
+
+def _make_datadir(root, name, tabular_data, snapshot="{}"):
+  """Create a minimal pdata data dir containing tabular_data.dat and
+     snapshot.json with the specified contents."""
+  import json
+  d = os.path.join(root, name)
+  os.makedirs(d)
+  with open(os.path.join(d, "tabular_data.dat"), "w") as f:
+    f.write(tabular_data)
+  with open(os.path.join(d, "snapshot.json"), "w") as f:
+    f.write(json.dumps(snapshot))
+  return d
+
+
+class TestPDataSingleParsing(unittest.TestCase):
+  """ PDataSingle parsing paths not exercised by the standard test data
+     (which all go through the fast parser): the genfromtxt fallback,
+     deprecated data(), header/footer edge cases. """
+
+  @classmethod
+  def setUpClass(cls):
+    cls._root = tempfile.mkdtemp(prefix='pdata_test_pdatasingle_')
+
+    # First column contains timestamps --> the inferred converter forces
+    # the genfromtxt fallback instead of the fast parser.
+    cls._timestamp_datadir = _make_datadir(cls._root, 'timestamp-data', """
+#
+# ts (s)	freq (Hz)	label ()
+#
+2023-01-22 13:07:44.540987	1.0	a
+2023-01-22 13:07:45.540987	2.0	b
+2023-01-22 13:07:46.540987	3.0	c
+""")
+
+    # Same but with a single data row (genfromtxt returns a 0-D array for
+    # single-row data, which needs special handling).
+    cls._single_row_timestamp_datadir = _make_datadir(cls._root, 'timestamp-data-single-row', """
+#
+# ts (s)	freq (Hz)	label ()
+#
+2023-01-22 13:07:44.540987	1.0	a
+""")
+
+    # Simple floats --> read via the fast parser (no "Number of data
+    # rows" in the footer, so the chunk_size fallback is used).
+    cls._fastparser_datadir = _make_datadir(cls._root, 'fastparser-data', """
+#
+# f (Hz)	g ()
+#
+1.0	2.0
+2.0	4.0
+""")
+
+    # Header only, no columns and no data rows.
+    cls._no_columns_datadir = _make_datadir(cls._root, 'no-columns-data', "\n")
+
+  @classmethod
+  def tearDownClass(cls):
+    shutil.rmtree(cls._root)
+
+  def test_reading_data_with_timestamps_uses_genfromtxt_fallback(self):
+    p = PDataSingle(self._timestamp_datadir)
+
+    self.assertEqual(p.dimension_names(), ["ts", "freq", "label"])
+    self.assertEqual(p.dimension_units(), ["s", "Hz", ""])
+
+    self.assertEqual(list(p["freq"]), [1.0, 2.0, 3.0])
+    self.assertEqual(list(p["label"]), ["a", "b", "c"])
+
+    expected_ts = [ PDataSingle._parse_timestamp(s) for s in
+                    [ "2023-01-22 13:07:44.540987",
+                      "2023-01-22 13:07:45.540987",
+                      "2023-01-22 13:07:46.540987" ] ]
+    self.assertEqual(list(p["ts"]), expected_ts)
+
+    # Timestamps can be disabled
+    p = PDataSingle(self._timestamp_datadir, convert_timestamps=False)
+    self.assertEqual(list(p["ts"]),
+                     ["2023-01-22 13:07:44.540987",
+                      "2023-01-22 13:07:45.540987",
+                      "2023-01-22 13:07:46.540987"])
+    self.assertIsInstance(p["ts"][0], str)
+
+  def test_reading_single_row_timestamp_data(self):
+    p = PDataSingle(self._single_row_timestamp_datadir)
+    self.assertEqual(p.npoints(), 1)
+    self.assertEqual(list(p["freq"]), [1.0])
+    self.assertEqual(list(p["label"]), ["a"])
+    self.assertEqual(p["ts"][0],
+                     PDataSingle._parse_timestamp("2023-01-22 13:07:44.540987"))
+
+  def test_npoints_no_columns(self):
+    p = PDataSingle(self._no_columns_datadir)
+    self.assertEqual(p.npoints(), 0)
+    d = DataView([p])
+    self.assertEqual(d.dimensions(), ["data_source"])
+
+  def test_data_deprecated(self):
+    # genfromtxt path: structured data already stored
+    p = PDataSingle(self._timestamp_datadir)
+    s = p.data()
+    self.assertEqual(list(s.dtype.names), ["col0", "col1", "col2"])
+    self.assertEqual(len(s), 3)
+
+    # fast parser path: structured data built on the fly
+    p = PDataSingle(self._fastparser_datadir)
+    s = p.data()
+    self.assertEqual(list(s.dtype.names), ["col0", "col1"])
+    self.assertEqual(len(s), 2)
+    self.assertEqual(list(s["col0"]), [1.0, 2.0])
+
+  def test_footer_parse_failures(self):
+    footer = PDataSingle._parse_footer(
+      "Snapshot diffs preceding rows (0-based index): 0,not_a_number")
+    self.assertNotIn("snapshot_diffs_preceding_rows", footer)
+
+    footer = PDataSingle._parse_footer("Measurement ended at not_a_timestamp")
+    self.assertNotIn("measurement_ended_at", footer)
+
+  def test_parse_dtypes_from_header_edge_cases(self):
+    # Note: the header string here is the "table_header" as parsed from
+    # the comment lines, i.e. without the leading "#" characters.
+
+    # Bogus numpy type --> warning, falls back to str
+    dtypes, converters = PDataSingle._parse_dtypes_from_header(
+      "Column dtypes: numpy.float999", convert_timestamps=True)
+    self.assertEqual(dtypes[0], str)
+    self.assertNotIn(0, converters)
+
+    # builtins. prefix
+    dtypes, converters = PDataSingle._parse_dtypes_from_header(
+      "Column dtypes: builtins.bool\tbuiltins.complex", convert_timestamps=True)
+    self.assertEqual(dtypes[0], bool)
+    self.assertEqual(dtypes[1], complex)
+
+    # Unrecognized type --> warning, falls back to str
+    dtypes, converters = PDataSingle._parse_dtypes_from_header(
+      "Column dtypes: SomeWeirdType", convert_timestamps=True)
+    self.assertEqual(dtypes[0], str)
+
+    # datetime column with timestamps enabled --> float + converter
+    dtypes, converters = PDataSingle._parse_dtypes_from_header(
+      "Column dtypes: datetime.datetime", convert_timestamps=True)
+    self.assertEqual(dtypes[0], float)
+    self.assertIn(0, converters)
+
+    # datetime column with timestamps disabled --> datetime + converter
+    dtypes, converters = PDataSingle._parse_dtypes_from_header(
+      "Column dtypes: datetime.datetime", convert_timestamps=False)
+    self.assertEqual(dtypes[0], datetime.datetime)
+    # The converter handles both bytes (actual data) and str (numpy probes)
+    self.assertIsInstance(converters[0]("2023-01-22 13:07:44.540987".encode()),
+                          datetime.datetime)
+    self.assertIsInstance(converters[0]("2023-01-22 13:07:44.540987"),
+                          datetime.datetime)
+
+    # No "Column dtypes:" row --> (None, None)
+    dtypes, converters = PDataSingle._parse_dtypes_from_header(
+      "some other header", convert_timestamps=True)
+    self.assertIsNone(dtypes)
+    self.assertIsNone(converters)
+
+  def test_parse_columns_from_header_malformed(self):
+    # Single line that's just a number: matches neither the modern
+    # format nor the legacy format --> warning and re-raised IndexError
+    with self.assertRaises(IndexError):
+      PDataSingle._parse_columns_from_header("123")
+
+    # Legacy format where the last row is the number of data points
+    cols, units = PDataSingle._parse_columns_from_header('"frequency"\t"S21"\n5')
+    self.assertEqual(cols, ["frequency", "S21"])
+    self.assertEqual(units, ["", ""])
+
+  def test_infer_dtypes_bool(self):
+    dtypes, converters = PDataSingle._infer_dtypes_from_first_data_row(
+      "true\tfalse\t1.0", convert_timestamps=True)
+    self.assertEqual(dtypes, {0: bool, 1: bool, 2: float})
+    self.assertEqual(converters, {})
+
+
+class TestDataViewEdgeCases(unittest.TestCase):
+  """ DataView clone/copy, sweep iteration, masking corner cases, and
+     virtual dimension edge cases. """
+
+  def _dv(self, n=6):
+    return DataView(_FakeSingle({"x": np.arange(n, dtype=float)}))
+
+  def test_copy(self):
+    d = self._dv()
+    d.add_virtual_dimension("dbl", fn=lambda dv: 2.0*dv["x"])
+
+    # Shallow copy: independent mask, shared data
+    c = d.copy()
+    c.mask_rows(slice(0, 3))
+    self.assertEqual(len(d["x"]), 6) # original unmasked rows untouched
+    self.assertEqual(len(c["x"]), 3)
+    self.assertIn("dbl", c.dimensions()) # virtual dims are carried over
+
+    # Deep copy: independent data
+    c2 = d.copy(copy_data=True)
+    c2._data["x"][0] = 99.0
+    self.assertEqual(d["x"][0], 0.0)
+
+  def test_data_source(self):
+    d = self._dv()
+    d.mask_rows(slice(0, 2))
+    self.assertEqual(len(d.data_source()), 4)
+    d.clear_mask()
+    self.assertEqual(len(d.data_source()), 6)
+    self.assertFalse(any(d.mask()))
+
+  def test_set_mask_true_false(self):
+    d = self._dv()
+    d.set_mask(True)
+    self.assertTrue(all(d.mask()))
+    d.set_mask(False)
+    self.assertFalse(any(d.mask()))
+
+  def test_sequence_with_zero_columns_and_zero_rows(self):
+    class _NoColumns:
+      def dimension_names(self): return []
+      def dimension_units(self): return []
+      def name(self): return "nocols"
+      def filename(self): return "nocols.dat"
+      def npoints(self): return 0
+      def comments(self): return []
+      def settings(self, as_jsondiffr_values=False): return []
+
+    zero_rows = _FakeSingle({"x": np.array([])})
+    normal = _FakeSingle({"x": np.arange(3.0)})
+    d = DataView([zero_rows, normal, _NoColumns()])
+    self.assertEqual(list(d["x"]), [0.0, 1.0, 2.0])
+
+  def test_iter_sweeps(self):
+    d = DataView(_FakeSingle({"x": [0, 1, 2, 0, 1, 2]}))
+    sweeps = list(d.sweeps("x"))
+    self.assertEqual(len(sweeps), 2)
+    self.assertEqual(list(sweeps[0]["x"]), [0, 1, 2])
+    self.assertEqual(list(sweeps[1]["x"]), [0, 1, 2])
+
+  def test_divide_into_sweeps_python_list(self):
+    # Native Python (non-numpy) sweep dimensions
+    d = self._dv(4)
+    d.add_virtual_dimension("tag", arr=["a", "a", "b", "b"])
+    self.assertEqual(d.divide_into_sweeps("tag"), [slice(0, 2), slice(2, 4)])
+
+    d.add_virtual_dimension("flag", arr=[True, False, False, True])
+    self.assertEqual(d.divide_into_sweeps("flag"),
+                     [slice(0, 1), slice(1, 3), slice(3, 4)])
+
+  def test_remove_masked_rows_permanently_virtual_caches(self):
+    d = self._dv()
+    d.add_virtual_dimension("dbl", fn=lambda dv: 2.0*dv["x"])  # ndarray cache
+    d.add_virtual_dimension("tag", arr=list("abcdef"))        # list cache
+
+    d.mask_rows([True, True] + [False]*4)
+    d.remove_masked_rows_permanently()
+
+    self.assertEqual(list(d["dbl"]), [4.0, 6.0, 8.0, 10.0])
+    self.assertEqual(list(d["tag"]), ["c", "d", "e", "f"])
+
+  def test_single_valued_parameter_all_nan(self):
+    d = DataView(_FakeSingle({"x": np.full(3, np.nan)}))
+    self.assertTrue(np.isnan(d.single_valued_parameter("x")))
+
+  def test_get_dtype_repr_empty(self):
+    d = DataView(_FakeSingle({"x": np.array([])}))
+    self.assertEqual(d._get_dtype_repr("x"), "?")
+
+  def test_array_to_str_truncation(self):
+    # maxrows > 1: middle rows are replaced by "..."
+    rows = DataView._array_to_str(np.arange(100), maxrows=3, vals_per_row=4).split(",\n")
+    self.assertEqual(len(rows), 4)
+    self.assertEqual(rows[0], "0, 1, 2, 3")
+    self.assertEqual(rows[2], "...")
+    self.assertEqual(rows[3], "96, 97, 98, 99")
+
+    # maxrows == 1 (used for the HTML preview)
+    self.assertEqual(DataView._array_to_str([1, 2, 3, 4, 5], maxrows=1),
+                     "1, 2, 3, ..., 5")
+    self.assertEqual(DataView._array_to_str([1, 2, 3], maxrows=1), "1, 2, 3")
+    self.assertEqual(DataView._array_to_str([1, 2], maxrows=1), "1, 2")
+
+  def test_comment_regex_multiple_groups(self):
+    # A regex with more than one capture group logs a warning and uses
+    # group(1). Also, dtype=str forces a native Python array instead of
+    # a numpy array.
+    d = DataView(_FakeSingle({"x": np.arange(3.0)},
+                             comments=[(0, "alpha beta")]))
+    d.add_virtual_dimension("c", comment_regex="(.*) (beta)", dtype=str)
+    self.assertEqual(list(d["c"]), ["alpha"]*3)
+
+  def test_from_set_as_list(self):
+    class _FakeSingleWithSettings(_FakeSingle):
+      def __init__(self, columns, snap, **kwargs):
+        super().__init__(columns, **kwargs)
+        self._snap = snap
+      def settings(self, as_jsondiffr_values=False):
+        import json
+        import jsondiffr
+        return [(0, jsondiffr.patch(json.dumps(self._snap), "{}"))]
+
+    d = DataView(_FakeSingleWithSettings({"x": np.arange(3.0)},
+                                         snap={"instruments": {"VNA1": {"power": -20.0}}}))
+    # from_set given as a list (rather than a tuple)
+    d.add_virtual_dimension("pwr", from_set=["instruments", "VNA1", "power"],
+                            units="dBm")
+    self.assertEqual(list(d["pwr"]), [-20.0]*3)
+
+  def test_from_set_without_settings_raises(self):
+    class _NoSettings(_FakeSingle):
+      def settings(self, as_jsondiffr_values=False):
+        raise IOError("No snapshot files")
+
+    d = DataView(_NoSettings({"x": np.arange(3.0)}))
+    with self.assertRaises(AssertionError):
+      d.add_virtual_dimension("p", from_set=("a",))
