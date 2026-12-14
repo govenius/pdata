@@ -150,7 +150,7 @@ class PDataSingle():
             for j in range(len(dtypes)):
               if dtypes[j] is str and j not in converters.keys():
                 dtypes[j] = object
-                converters[j] = lambda x: x.decode('utf-8')
+                converters[j] = PDataSingle._decode
 
             self._data = np.genfromtxt(f,
                                      delimiter="\t",
@@ -254,6 +254,13 @@ class PDataSingle():
       return self._data[f"col{self._column_name_to_index[key]}"]
 
     @staticmethod
+    def _decode(x):
+      """ Convert x to str. numpy's genfromtxt() passes bytes to the
+         converters when reading binary data, but may also pass str
+         (e.g. when probing the converters). """
+      return x if isinstance(x, str) else x.decode('utf-8')
+
+    @staticmethod
     def _parse_timestamp(s):
       t = datetime.datetime.strptime(s, '%Y-%m-%d %H:%M:%S.%f')
       return (t.astimezone() - UNIX_EPOCH).total_seconds()
@@ -328,7 +335,7 @@ class PDataSingle():
           # If col is a time stamp, convert it into seconds since Unix epoch.
           try:
             PDataSingle._parse_timestamp(c)
-            converters[i] = lambda x: PDataSingle._parse_timestamp(x.decode('utf-8'))
+            converters[i] = lambda x: PDataSingle._parse_timestamp(PDataSingle._decode(x))
             dtypes[i] = float
             logging.info(f'Column {i} appears to contain timestamps. Converting them to seconds since Unix epoch. (Disable by setting convert_timestamps=False.)')
             continue
@@ -374,10 +381,10 @@ class PDataSingle():
           if convert_timestamps:
             logging.info(f'Column {i} contains timestamps. Converting them to seconds since Unix epoch. (Disable by setting convert_timestamps=False.)')
             dtypes[i] = float
-            converters[i] = lambda x: PDataSingle._parse_timestamp(x.decode('utf-8'))
+            converters[i] = lambda x: PDataSingle._parse_timestamp(PDataSingle._decode(x))
           else:
             dtypes[i] = datetime.datetime
-            converters[i] = lambda x: dtypes[i](x.decode('utf-8'))
+            converters[i] = lambda x: dtypes[i].strptime(PDataSingle._decode(x), '%Y-%m-%d %H:%M:%S.%f')
         else:
           if dt not in [ "None" ]:
             logging.warning(f"Column {i} dtype = {dt} unrecognized. Falling back to string.")
@@ -548,7 +555,8 @@ class DataView():
           self._settings = data._settings
           
           if deep_copy:
-            self._data = data._data.copy()
+            # Copy each array; dict.copy() alone would only share them
+            self._data = { k: v.copy() for k, v in data._data.items() }
           else:
             self._data = data._data
 
@@ -649,8 +657,9 @@ class DataView():
 
         # Check for existence of multiple settings dicts for a single
         # data row. If they exist, we only care about the last one. --> Remove others.
-        for i in range(len(self._settings)-1,0,-1):
-          if self._settings[i][0] == self._settings[i-1][0]: del self._settings[i-1]
+        if self._settings is not None:
+          for i in range(len(self._settings)-1,0,-1):
+            if self._settings[i][0] == self._settings[i-1][0]: del self._settings[i-1]
 
         # Initialize masks
         self._data = unmasked
