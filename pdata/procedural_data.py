@@ -532,3 +532,4 @@ def abort_measurements():
   '''
   with open(abort_signal_file, 'w') as f:
     f.write('Manual abort called for at %s\n' % datetime.datetime.now())
+    f.flush(); os.fsync(f.fileno()) # Try to ensure OS writes the file before returning
