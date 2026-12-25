@@ -3,8 +3,14 @@ import unittest
 
 import numpy as np
 
-from pdata.analysis.heatmap import (heatmap, resample_onto_regular_grid,
-                                    center_coordinates_to_edges, smallest_division, interp1d)
+from pdata.analysis.heatmap import (
+  center_coordinates_to_edges,
+  heatmap,
+  interp1d,
+  resample_onto_regular_grid,
+  smallest_division,
+)
+
 
 class TestHeatmap(unittest.TestCase):
   """ Tests for the pure-numeric helpers in analysis/heatmap.py. """

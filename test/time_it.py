@@ -3,14 +3,13 @@ Timing tests for qualitatively checking performance.
 """
 
 import tempfile
-
 import timeit
 
 import numpy as np
 import numpy.random
 
-from pdata.procedural_data import run_measurement
 import pdata.analysis.dataview
+from pdata.procedural_data import run_measurement
 
 assert pdata.analysis.dataview.FAST_PARSER_ENABLED, "This script assumes that fast_parser is available."
 
@@ -90,4 +89,4 @@ for formatter in ['None', 'lambda x: "%.4e"%x']:
       t = timeit.timeit('last_dataview.to_xarray(values=["Y"], coords=["X"])', number=reps, globals=globals())/reps
       print(f"  {t:.3f} s per repetition.")
 
-    print("")
+    print()

@@ -1,5 +1,7 @@
 import logging
+
 import numpy as np
+
 
 def heatmap(traces, slowvals, min_col_width=None):
   """Given a list of y vs x traces specified as a list of (xvals, yvals)

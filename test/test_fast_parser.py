@@ -1,15 +1,14 @@
 
-import io
 import datetime
-
+import io
 import unittest
 
 import numpy as np
+from test_utils import example_tabular_data
 
 from pdata.analysis.dataview import PDataSingle
 from pdata.analysis.fast_parser import tabular_data_parser as tdp
 
-from test_utils import example_tabular_data
 
 class TestFastParser(unittest.TestCase):
 

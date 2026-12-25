@@ -1,21 +1,20 @@
 
+import datetime
 import logging
 import os
+import re
 import shutil
 import tempfile
 import time
-import datetime
-import re
-
 import unittest
 
 import numpy as np
 import numpy.random
+from test_utils import _FakeSingle, alphabet, example_tabular_data, resonator_response
 
-from pdata.procedural_data import run_measurement
 from pdata.analysis.dataview import DataView, PDataSingle
+from pdata.procedural_data import run_measurement
 
-from test_utils import resonator_response, alphabet, _FakeSingle, example_tabular_data
 
 class TestSavingAndAnalysis(unittest.TestCase):
 
@@ -183,9 +182,9 @@ class TestSavingAndAnalysis(unittest.TestCase):
     d = DataView([ PDataSingle(self._typical_datadir), ])
 
     # Check sanity of initial snapshot
-    self.assertTrue("VNA1" in d.settings()[0][1]['instruments'].keys())
-    self.assertTrue("voltage_source1" in d.settings()[0][1]['instruments'].keys())
-    self.assertTrue("voltage_source2" in d.settings()[0][1]['instruments'].keys())
+    self.assertTrue("VNA1" in d.settings()[0][1]['instruments'])
+    self.assertTrue("voltage_source1" in d.settings()[0][1]['instruments'])
+    self.assertTrue("voltage_source2" in d.settings()[0][1]['instruments'])
 
     d.add_virtual_dimension('VNA power', units="dBm", from_set=('instruments', 'VNA1', 'power'))
     d.add_virtual_dimension('voltage source 1 on', dtype=bool, from_set=('instruments', 'voltage_source1', 'on'))
@@ -343,7 +342,7 @@ class TestSavingAndAnalysis(unittest.TestCase):
     """ Read a data set containing no data rows. """
     for d in [ DataView([ PDataSingle(self._no_rows_datadir), ]),
                DataView(PDataSingle(self._no_rows_datadir)) ]:
-      self.assertEqual(set(d.dimensions()), set(['S21', 'frequency', 'data_source']))
+      self.assertEqual(set(d.dimensions()), {'S21', 'frequency', 'data_source'})
       self.assertEqual(d["frequency"].size, 0)
 
   def test_reading_empty_tabular_data(self):
@@ -370,7 +369,8 @@ class TestSavingAndAnalysis(unittest.TestCase):
     d.add_virtual_dimension('VNA power', units="dBm", from_set=('instruments', 'VNA1', 'power'))
     d.add_virtual_dimension('voltage source 1 on', dtype=bool, from_set=('instruments', 'voltage_source1', 'on'))
 
-    def check_correctness(s, correct_sweeps=[slice(0, 41, None), slice(41, 82, None), slice(82, 123, None)]):
+    def check_correctness(s, correct_sweeps=None):
+      if correct_sweeps is None: correct_sweeps = [slice(0, 41, None), slice(41, 82, None), slice(82, 123, None)]
       self.assertEqual(len(s), len(correct_sweeps))
       self.assertTrue(all( sweep == sweep_correct for sweep, sweep_correct in zip(s, correct_sweeps) ))
 
@@ -418,6 +418,7 @@ class TestSavingAndAnalysis(unittest.TestCase):
     # Test reading the data using DataView
     d = DataView([ PDataSingle(self._typical_datadir), ])
     import json
+
     from pdata.helpers import NumpyJSONEncoder
     json.dumps({col: d[col] for col in d.dimensions()}, cls=NumpyJSONEncoder)
 
@@ -445,7 +446,7 @@ class TestSavingAndAnalysis(unittest.TestCase):
         f.seek(0); header = PDataSingle._extract_header(f, parse_all_comments=True)
         f.seek(0); header = PDataSingle._extract_header(f, parse_all_comments=False)
         column_names, units = PDataSingle._parse_columns_from_header(header["table_header"])
-        dtypes, converters = PDataSingle._parse_dtypes_from_header(header["table_header"], convert_timestamps=True)
+        dtypes, _ = PDataSingle._parse_dtypes_from_header(header["table_header"], convert_timestamps=True)
 
         for i in range(3):
           self.assertEqual(expected_name[i], column_names[i])
@@ -455,8 +456,8 @@ class TestSavingAndAnalysis(unittest.TestCase):
             self.assertEqual(expected_dtype[i], dtypes[i])
 
         # Also test inference from data
-        inferred_dtypes, inferred_converters = PDataSingle._infer_dtypes_from_first_data_row(header["first_data_row"],
-                                                                                             convert_timestamps=True)
+        PDataSingle._infer_dtypes_from_first_data_row(header["first_data_row"],
+                                                      convert_timestamps=True)
 
   def test_tabular_data_footer_parsing(self):
     """Test that parsing tabular data footer works as expected, also for
@@ -496,8 +497,9 @@ class TestSavingAndAnalysis(unittest.TestCase):
 
   def test_jsondiff_format_consistency(self):
     """Test that jsondiffr.diff() produces output compliant with pdata on disk fomat."""
-    import jsondiffr
     import json
+
+    import jsondiffr
 
     snap0 = {"a": 0, "b": {"ba": 1, "bb": 2}}
     snap1 = {"a": 0, "b": {"ba": 1, "bb": 3}}
@@ -612,7 +614,7 @@ class TestMaskAPI(unittest.TestCase):
     self.assertEqual(list(popped), [True, True, False, False, False, False])
 
   def test_pop_empty_stack_raises(self):
-    with self.assertRaises(Exception):
+    with self.assertRaises(IndexError):
       self._dv().pop_mask()
 
   def test_continuous_ranges(self):
@@ -816,7 +818,7 @@ class TestPDataSingleParsing(unittest.TestCase):
       "Column dtypes: datetime.datetime", convert_timestamps=False)
     self.assertEqual(dtypes[0], datetime.datetime)
     # The converter handles both bytes (actual data) and str (numpy probes)
-    self.assertIsInstance(converters[0]("2023-01-22 13:07:44.540987".encode()),
+    self.assertIsInstance(converters[0](b"2023-01-22 13:07:44.540987"),
                           datetime.datetime)
     self.assertIsInstance(converters[0]("2023-01-22 13:07:44.540987"),
                           datetime.datetime)
@@ -964,6 +966,7 @@ class TestDataViewEdgeCases(unittest.TestCase):
         self._snap = snap
       def settings(self, as_jsondiffr_values=False):
         import json
+
         import jsondiffr
         return [(0, jsondiffr.patch(json.dumps(self._snap), "{}"))]
 
@@ -977,7 +980,7 @@ class TestDataViewEdgeCases(unittest.TestCase):
   def test_from_set_without_settings_raises(self):
     class _NoSettings(_FakeSingle):
       def settings(self, as_jsondiffr_values=False):
-        raise IOError("No snapshot files")
+        raise OSError("No snapshot files")
 
     d = DataView(_NoSettings({"x": np.arange(3.0)}))
     with self.assertRaises(AssertionError):

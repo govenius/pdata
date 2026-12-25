@@ -1,25 +1,26 @@
 """
 Class for storing measurement data.
 """
-import os
-import sys
-import numpy as np
-import datetime
-import logging
-import shutil
-import gzip
-import tarfile
 import contextlib
-from importlib.metadata import version
+import datetime
+import gzip
 import json
-import jsondiffr
-import tempfile
+import logging
+import os
 import random
 import re
+import shutil
+import sys
+import tarfile
+import tempfile
 import time
+from importlib.metadata import version
 
-from pdata.helpers import NumpyJSONEncoder, preprocess_snapshot
+import jsondiffr
+import numpy as np
+
 import pdata.jupyter_helpers
+from pdata.helpers import NumpyJSONEncoder, preprocess_snapshot
 
 # Version number of the data format written to disk, following Semantic Versioning (https://semver.org/).
 # This version number should increase much more slowly than the pdata package/release versions.
@@ -70,7 +71,7 @@ def run_measurement(get_snapshot,
 
 
 
-class Measurement():
+class Measurement:
   '''
   Writes data to a data table with fixed columns defined during __init__().
 
@@ -140,10 +141,10 @@ class Measurement():
     self._last_snapshot = None
     self._snapshot_diff_rows = []
 
-    self._columns = list()
-    self._units = list()
-    self._formatters = list()
-    self._dtypes = list()
+    self._columns = []
+    self._units = []
+    self._formatters = []
+    self._dtypes = []
 
     self._check_for_manual_abort()
 
@@ -164,7 +165,7 @@ class Measurement():
       elif len(x) == 4:
         c,u,f,dt = x
       else:
-        raise Exception('Did not understand column specification: %s' % x)
+        raise ValueError('Did not understand column specification: %s' % (x,))
 
       from pdata.analysis.dataview import column_name_regex, column_unit_regex
       assert re.match(f"^{column_name_regex}$", c) is not None, f"Column name '{c}' contains unexpected characters. It does not match the regular expression '^{column_name_regex}$'."
@@ -211,7 +212,7 @@ class Measurement():
     self._copy_jupyter_notebook()
     self.write_snapshot()
 
-    self._dat_file = open(os.path.join(self._target_dir, 'tabular_data.dat'), 'w', newline='\n')
+    self._dat_file = open(os.path.join(self._target_dir, 'tabular_data.dat'), 'w', newline='\n') # noqa: SIM115 - handle kept open for the lifetime of the measurement
 
     self._start_time = datetime.datetime.now()
 
@@ -272,12 +273,12 @@ class Measurement():
        specified in __init__.
     '''
 
-    for k in data.keys(): assert k in self._columns, '"%s" is not a column in the data table.' % k
+    for k in data: assert k in self._columns, '"%s" is not a column in the data table.' % k
 
-    for k in self._columns: assert k in data.keys(), f'data must contain "{k}" as a key.'
+    for k in self._columns: assert k in data, f'data must contain "{k}" as a key.'
 
     npts = len(data[self._columns[0]])
-    assert all(len(data[k]) == npts for k in data.keys()), 'All appended data columns must be vectors of the same length.'
+    assert all(len(data[k]) == npts for k in data), 'All appended data columns must be vectors of the same length.'
 
     if self._npoints_total == 0 and npts>0:
       self._guess_missing_formatters(data)
@@ -302,8 +303,8 @@ class Measurement():
 
   def add_point(self, data, snap=None):
     ''' Same as add_points but takes scalar inputs for the column values. '''
-    for k in data.keys(): assert np.isscalar(data[k]), f'data[{k}] seems to contain more than one value ({data[k]}). Did you mean to call add_point*s* instead?'
-    self.add_points(dict( (k, [ data[k] ]) for k in data.keys() ),
+    for k in data: assert np.isscalar(data[k]), f'data[{k}] seems to contain more than one value ({data[k]}). Did you mean to call add_point*s* instead?'
+    self.add_points({ k: [ data[k] ] for k in data },
                     snap=snap)
 
   def write_snapshot(self, snap=None):
@@ -391,9 +392,8 @@ class Measurement():
 
       def gzip_file(fname, ignore_nonexistent=False):
         if ignore_nonexistent and not os.path.isfile(fname): return
-        with open(fname, 'rb') as f_in:
-          with gzip.open(fname + '.gz', 'wb') as f_out:
-            shutil.copyfileobj(f_in, f_out)
+        with open(fname, 'rb') as f_in, gzip.open(fname + '.gz', 'wb') as f_out:
+          shutil.copyfileobj(f_in, f_out)
         Measurement._delete_files([fname]) # Remove original
 
       def tar_files(data_files, tar_name):
@@ -479,7 +479,7 @@ class Measurement():
       self._abort_signal_initial_mtime = t
       return
 
-    if t != self._abort_signal_initial_mtime: raise Exception('Measurement aborted manually.')
+    if t != self._abort_signal_initial_mtime: raise RuntimeError('Measurement aborted manually.')
 
   @staticmethod
   def _dump_json(snap, fhandle):

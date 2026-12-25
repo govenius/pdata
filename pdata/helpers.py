@@ -4,14 +4,16 @@ Joonas Govenius, 2019-2026
 Short miscellaneous helpers.
 '''
 
-from pdata._metadata import __version__ # noqa: F401
-
-import json
-import warnings
-import numpy as np
-import numbers
 import collections
+import json
+import numbers
+import warnings
 from typing import Any
+
+import numpy as np
+
+from pdata._metadata import __version__  # noqa: F401
+
 
 def preprocess_snapshot(snap, delete_timestamps=True, convert_ndarrays=False):
   '''
@@ -46,7 +48,7 @@ def get_keys(d, reject_str=True, reject_ndarray=True):
   if reject_str and isinstance(d, str): raise TypeError()
   if reject_ndarray and isinstance(d, np.ndarray): raise TypeError()
   try: return list(d.keys()) # Assume that d is dict-like
-  except AttributeError: return list(range(0,len(d))) # Assume that d is a list, tuple, or similar
+  except AttributeError: return list(range(len(d))) # Assume that d is a list, tuple, or similar
 
 def get_subdict(d, keys):
   """Given a nested dict-like structure, return the subdict or leaf
@@ -139,7 +141,7 @@ class NumpyJSONEncoder(json.JSONEncoder):
             }
         elif hasattr(obj, '_JSONEncoder'):
             # Use object's custom JSON encoder
-            jsosencode = getattr(obj, "_JSONEncoder")
+            jsosencode = obj._JSONEncoder
             return jsosencode()
         else:
             try:
@@ -155,7 +157,7 @@ class NumpyJSONEncoder(json.JSONEncoder):
                 if hasattr(obj, '__getnewargs__'):
                     return {
                         '__class__': type(obj).__name__,
-                        '__args__': getattr(obj, "__getnewargs__")()
+                        '__args__': obj.__getnewargs__()
                     }
                 else:
                     # we cannot convert the object to JSON, just take a string

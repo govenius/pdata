@@ -3,16 +3,19 @@ import datetime
 import os
 import shutil
 import tempfile
-from types import SimpleNamespace
-
 import unittest
+from types import SimpleNamespace
 
 import numpy as np
 
 import pdata.jupyter_helpers
-import pdata.procedural_data as procedural_data
-from pdata.procedural_data import (Measurement, run_measurement,
-                                   abort_measurements, abort_signal_file)
+from pdata import procedural_data
+from pdata.procedural_data import (
+  Measurement,
+  abort_measurements,
+  abort_signal_file,
+  run_measurement,
+)
 
 
 class TestMeasurement(unittest.TestCase):
@@ -48,7 +51,7 @@ class TestMeasurement(unittest.TestCase):
     self.assertEqual(m._dtypes, [None, None, None, np.float64])
 
   def test_column_spec_invalid_length(self):
-    with self.assertRaises(Exception):
+    with self.assertRaises(ValueError):
       Measurement([ ("c1", "u1", None, None, "too many") ])
 
   def test_column_spec_invalid_chars(self):
@@ -58,7 +61,7 @@ class TestMeasurement(unittest.TestCase):
       Measurement([ ("c1", "bad$unit") ])
 
   def test_begin_twice_raises(self):
-    m = Measurement([ "x" ], get_snapshot=lambda: {}, target_dir=os.path.join(self._root, "m1"))
+    m = Measurement([ "x" ], get_snapshot=dict, target_dir=os.path.join(self._root, "m1"))
     m.begin()
     try:
       with self.assertRaises(AssertionError):
@@ -68,11 +71,11 @@ class TestMeasurement(unittest.TestCase):
 
   def test_begin_creates_unique_dir(self):
     target = os.path.join(self._root, "m2")
-    m1 = Measurement([ "x" ], get_snapshot=lambda: {}, target_dir=target)
+    m1 = Measurement([ "x" ], get_snapshot=dict, target_dir=target)
     m1.begin(); m1.add_points({"x": [1.0]}); m1.end()
 
     # The target dir already exists --> a number is appended
-    m2 = Measurement([ "x" ], get_snapshot=lambda: {}, target_dir=target)
+    m2 = Measurement([ "x" ], get_snapshot=dict, target_dir=target)
     m2.begin()
     try:
       self.assertEqual(m2.path(), os.path.join(self._root, "m2_2"))
@@ -84,7 +87,7 @@ class TestMeasurement(unittest.TestCase):
     orig_cwd = os.getcwd()
     try:
       os.chdir(self._root)
-      m = Measurement([ "x" ], get_snapshot=lambda: {})
+      m = Measurement([ "x" ], get_snapshot=dict)
       m.begin()
       try:
         self.assertTrue(os.path.basename(m.path()).startswith("20"))
@@ -115,7 +118,7 @@ class TestMeasurement(unittest.TestCase):
                   "builtins.str\tbuiltins.list", header)
 
     # Check the inferred formatters' output in the first data row
-    row = [ l for l in header.split("\n") if l and not l.startswith("#") ][0]
+    row = next( l for l in header.split("\n") if l and not l.startswith("#") )
     self.assertEqual(row, "1.500000000000000e+00\t"
                           "1.000000000000000e+00+2.000000000000000e+00j\t"
                           "2023-01-22 13:07:44.540987\t"
@@ -123,25 +126,25 @@ class TestMeasurement(unittest.TestCase):
                           "[1, 2, 3]")
 
   def test_manual_abort(self):
-    m = Measurement([ "x" ], get_snapshot=lambda: {}, target_dir=os.path.join(self._root, "m3"))
+    m = Measurement([ "x" ], get_snapshot=dict, target_dir=os.path.join(self._root, "m3"))
 
     # An abort signal created after initialization aborts the measurement
     abort_measurements()
-    with self.assertRaises(Exception):
+    with self.assertRaises(RuntimeError):
       m._check_for_manual_abort()
     os.remove(abort_signal_file)
 
     # A signal that already exists at initialization is remembered as the
     # initial state; only a newer signal aborts.
     abort_measurements()
-    m2 = Measurement([ "x" ], get_snapshot=lambda: {}, target_dir=os.path.join(self._root, "m4"))
+    m2 = Measurement([ "x" ], get_snapshot=dict, target_dir=os.path.join(self._root, "m4"))
     m2._check_for_manual_abort()  # no abort
     abort_measurements()
-    with self.assertRaises(Exception):
+    with self.assertRaises(RuntimeError):
       m2._check_for_manual_abort()
 
   def test_ipython_input_history(self):
-    m = Measurement([ "x" ], get_snapshot=lambda: {}, target_dir=os.path.join(self._root, "m5"))
+    m = Measurement([ "x" ], get_snapshot=dict, target_dir=os.path.join(self._root, "m5"))
     m.begin()
     try:
       # Outside IPython, no history file is written
@@ -169,7 +172,7 @@ class TestMeasurement(unittest.TestCase):
       m.end()
 
   def test_copy_jupyter_notebook(self):
-    m = Measurement([ "x" ], get_snapshot=lambda: {}, target_dir=os.path.join(self._root, "m6"),
+    m = Measurement([ "x" ], get_snapshot=dict, target_dir=os.path.join(self._root, "m6"),
                      omit_notebook_copy=False)
     m.begin()
     try:
@@ -198,7 +201,7 @@ class TestMeasurement(unittest.TestCase):
 
       # A failure to find the notebook is logged, not raised
       pdata.jupyter_helpers.get_notebook_name = \
-        lambda: (_ for _ in ()).throw(IOError("Not in Jupyter"))
+        lambda: (_ for _ in ()).throw(OSError("Not in Jupyter"))
       try:
         m._copy_jupyter_notebook()  # should not raise
       finally:

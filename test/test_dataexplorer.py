@@ -3,13 +3,13 @@ import os
 import shutil
 import tempfile
 import time
-
 import unittest
 
 import matplotlib
+
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import matplotlib.collections
+import matplotlib.pyplot as plt
 
 from pdata.analysis import dataexplorer
 
@@ -250,8 +250,9 @@ class TestBasicPlotAndMonitor(unittest.TestCase):
     import matplotlib
     matplotlib.use("Agg")
 
-    from test_utils import resonator_response
     import numpy as np
+    from test_utils import resonator_response
+
     from pdata.procedural_data import run_measurement
 
     cls._root = tempfile.mkdtemp(prefix='pdata_test_basic_plot_')
@@ -289,7 +290,6 @@ class TestBasicPlotAndMonitor(unittest.TestCase):
     self.assertEqual(len(res["traces"][0][0]), 11)
 
   def test_basic_plot_line_plot(self):
-    import matplotlib.pyplot as plt
 
     # S21 is complex --> two axes: |S21| and phase
     fig = dataexplorer.basic_plot(self._root, self._datadir,
@@ -303,7 +303,6 @@ class TestBasicPlotAndMonitor(unittest.TestCase):
       plt.close(fig)
 
   def test_basic_plot_heatmap_with_slowcoordinate(self):
-    import matplotlib.pyplot as plt
 
     def preprocessor(d):
       d.add_virtual_dimension("VNA power",
@@ -340,8 +339,8 @@ class TestBasicPlotAndMonitor(unittest.TestCase):
   def test_monitor_dir(self):
     # The infinite polling loop is terminated by a KeyboardInterrupt
     # raised from the (mocked) sleep call.
-    import matplotlib.pyplot as plt
     from unittest import mock
+
     import pdata.analysis.dataexplorer as de
 
     with mock.patch.object(de.time, "sleep",

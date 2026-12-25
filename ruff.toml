@@ -4,6 +4,8 @@ ignore = [
   "E702", # multiple statements using semicolon
   "E402", # import not at the top
   "E741", # typographically easy to mix variables like l
+  "LOG015", # root-logger call (this codebase logs via the root logger everywhere)
+  "UP031",  # printf-style string formatting (broadly used in this codebase)
   ]
 
 #allowed-confusables = ["l"]

@@ -5,6 +5,7 @@ import io
 
 import numpy as np
 
+
 def resonator_response(f, pwr, Qc=1e3, f0=6e9):
   """ Generate fake resonator S21 data, given a list of frequencies and a measurement power. """
   Qi = 0.5e3 * 2**(pwr/10.)
@@ -14,7 +15,7 @@ def resonator_response(f, pwr, Qc=1e3, f0=6e9):
 alphabet = "abcdefghijklmnopqrstuvwxyz"
 
 
-class _FakeSingle():
+class _FakeSingle:
   """ Minimal pdatasingle-like object to build lightweight DataViews in
      unit tests without running a full measurement. """
   def __init__(self, columns, units=None, comments=None,

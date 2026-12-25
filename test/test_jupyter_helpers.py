@@ -19,10 +19,10 @@ class TestJupyterHelpers(unittest.TestCase):
 
   def test_save_notebook_lab(self):
     # In JupyterLab: the frontend docmanager save command is executed
-    with mock.patch.object(jh.time, "sleep"):
-      with mock.patch("ipylab.JupyterFrontEnd") as jfe, \
-           mock.patch.object(jh, "in_jupyterlab", return_value=True):
-        jh.save_notebook()
+    with mock.patch.object(jh.time, "sleep"), \
+         mock.patch("ipylab.JupyterFrontEnd") as jfe, \
+         mock.patch.object(jh, "in_jupyterlab", return_value=True):
+      jh.save_notebook()
 
     jfe.assert_called_once()
     jfe.return_value.commands.execute.assert_called_once_with("docmanager:save")
@@ -30,7 +30,7 @@ class TestJupyterHelpers(unittest.TestCase):
   def test_save_notebook_classic_notebook(self):
     # Not in JupyterLab: fall back to the classic Notebook
     # save_checkpoint JavaScript
-    with mock.patch.object(jh.time, "sleep"):
-      with mock.patch("ipylab.JupyterFrontEnd", side_effect=ImportError), \
-           mock.patch.object(jh, "in_jupyterlab", return_value=False):
-        jh.save_notebook()
+    with mock.patch.object(jh.time, "sleep"), \
+         mock.patch("ipylab.JupyterFrontEnd", side_effect=ImportError), \
+         mock.patch.object(jh, "in_jupyterlab", return_value=False):
+      jh.save_notebook()

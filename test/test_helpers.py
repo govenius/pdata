@@ -5,6 +5,7 @@ import numpy as np
 
 from pdata.helpers import NumpyJSONEncoder, get_keys, get_subdict, preprocess_snapshot
 
+
 class TestNumpyJSONEncoder(unittest.TestCase):
   """ Non-obvious branches of helpers.NumpyJSONEncoder. """
 

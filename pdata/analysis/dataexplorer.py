@@ -4,26 +4,25 @@ Module for quick data visualization helpers.
 Note that pdata is **not** meant to be a fully-featured plotting utility.
 '''
 
-from pdata._metadata import __version__ # noqa: F401
-
+import datetime
+import itertools
+import logging
+import numbers
 import os
 import re
 import time
-import itertools
-import logging
-import numpy as np
-import numbers
-import datetime
 from inspect import signature
 
+import matplotlib.pyplot as plt
+import numpy as np
+from IPython import display
+from matplotlib.colors import LogNorm
+
+from pdata._metadata import __version__  # noqa: F401
 from pdata.analysis.dataview import DataView, PDataSingle
 from pdata.analysis.heatmap import heatmap
 from pdata.helpers import get_keys, get_subdict
 
-from IPython import display
-
-import matplotlib.pyplot as plt
-from matplotlib.colors import LogNorm
 
 def data_selector(base_dir, name_filter=".", age_filter=None, max_entries=30, sort_order='chronological', return_widget=True):
   """Create an interactive Jupyter selector widget listing at most
@@ -104,7 +103,7 @@ def basic_plot(base_dir, data_dirs, x, y,
   assert plot_type in [ "line plot", "heatmap", None ]
 
   # Also accept a single path as a string
-  if isinstance(data_dirs, str) or isinstance(data_dirs, PDataSingle):
+  if isinstance(data_dirs, (str, PDataSingle)):
     data_dirs = [ data_dirs ]
 
   if isinstance(data_dirs, DataView):
@@ -209,7 +208,7 @@ def monitor_dir(base_dir, x, y,
                 trace_processor=lambda x,y: (x,y),
                 plot_type="line plot",
                 selector=data_selector, plotter=basic_plot,
-                ref_data_dirs=[],
+                ref_data_dirs=None,
                 poll_period=3):
   """Monitor base_dir for new data matching selector(base_dir,
      name_filter, age_filter), until interrupted by
@@ -250,6 +249,7 @@ def monitor_dir(base_dir, x, y,
     return True
 
   try:
+    if ref_data_dirs is None: ref_data_dirs = []
     # Convert all reference data dirs to PDataSingle objects
     ref_data_dirs = [ PDataSingle(n) if isinstance(n, str) else n for n in ref_data_dirs ]
     ref_data_dirs = list(filter(check_columns, ref_data_dirs))
@@ -346,8 +346,8 @@ def snapshot_explorer(d, max_depth=10, detect_qcodes_params=True):
      properly. This is due to use of snapshot_explorer_globals
      effectively as a static variable (see code for details).
   """
-  from ipywidgets import Output, VBox, Dropdown
   from IPython.display import clear_output
+  from ipywidgets import Dropdown, Output, VBox
 
   assert max_depth >= 2
 

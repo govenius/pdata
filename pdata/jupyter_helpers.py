@@ -4,14 +4,15 @@ Joonas Govenius, 2019-2022
 Helper functions related to interacting with Jupyter.
 '''
 
-from pdata._metadata import __version__ # noqa: F401
-
 import time
+
+from pdata._metadata import __version__  # noqa: F401
+
 
 def in_jupyterlab():
   """ Attempt to determine whether this is being run in JupyterLab (as opposed to Notebook or console). """
   try:
-    from jupyter_server.serverapp import list_running_servers # Works in JupyterLab
+    from jupyter_server.serverapp import list_running_servers  # Works in JupyterLab
     servers = list(list_running_servers())
     return len(servers) > 0 # Probably running in a Notebook if no servers returned
   except ImportError:
@@ -28,9 +29,9 @@ def get_notebook_name():
   import json
   import os.path
   import re
+
   import ipykernel
   import requests
-
   from requests.compat import urljoin
 
   try:
@@ -40,11 +41,11 @@ def get_notebook_name():
     return None
 
   try:
-    from jupyter_server.serverapp import list_running_servers # Works in JupyterLab
+    from jupyter_server.serverapp import list_running_servers  # Works in JupyterLab
     servers = list(list_running_servers())
     if len(servers)==0: raise ImportError # Probably running in a Notebook then
   except ImportError:
-    from notebook.notebookapp import list_running_servers # Works in Jupyter Notebook
+    from notebook.notebookapp import list_running_servers  # Works in Jupyter Notebook
     servers = list_running_servers()
 
   for ss in servers:

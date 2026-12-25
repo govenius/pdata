@@ -2,27 +2,29 @@
 Class for post-processing measurement data.
 '''
 
-from pdata._metadata import __version__ # noqa: F401
-
-import os
-import io
-import numpy as np
-import re
-import logging
-import gzip
-import tarfile
-import itertools
-import uuid
-import json
-import jsondiffr
 import datetime
-import pytz
-import jinja2
+import gzip
+import io
+import itertools
+import json
+import logging
+import os
+import re
+import tarfile
+import uuid
 from collections import OrderedDict
+
+import jinja2
+import jsondiffr
+import numpy as np
+import pytz
+
+from pdata._metadata import __version__  # noqa: F401
 from pdata.analysis.heatmap import interp1d
 
 FAST_PARSER_ENABLED = True
-try: from pdata.analysis.fast_parser import tabular_data_parser
+try:
+  from pdata.analysis.fast_parser import tabular_data_parser
 except ImportError: FAST_PARSER_ENABLED = False
 
 UNIX_EPOCH = datetime.datetime(1970, 1, 1, 0, 0, tzinfo = pytz.utc)
@@ -36,7 +38,7 @@ html_template_env = jinja2.Environment(
   trim_blocks=True, keep_trailing_newline=True, auto_reload=False)
 
 
-class PDataSingle():
+class PDataSingle:
     ''' Class for reading in the contents of a single pdata data directory.
         Almost always passed on to DataView for actual analysis. '''
 
@@ -90,7 +92,7 @@ class PDataSingle():
         #time.sleep(0.1)
 
         # Now parse the stored header
-        if "table_header" not in header.keys():
+        if "table_header" not in header:
           logging.warning(f"No header found in tabular data of {self._path}")
           self._column_names, self._units, dtypes = [], [], []
         else:
@@ -98,15 +100,15 @@ class PDataSingle():
           dtypes, converters = PDataSingle._parse_dtypes_from_header(header["table_header"],
                                                                                  convert_timestamps=convert_timestamps)
 
-        self._column_name_to_index = dict( (n, i) for i,n in enumerate(self._column_names) )
+        self._column_name_to_index = { n: i for i,n in enumerate(self._column_names) }
 
-        if "first_data_row" in header.keys():
+        if "first_data_row" in header:
           # Analyze first data row
           inferred_dtypes, inferred_converters = PDataSingle._infer_dtypes_from_first_data_row(
               header["first_data_row"],
               convert_timestamps=(dtypes is None and convert_timestamps))
         else:
-          inferred_dtypes, inferred_converters = dict( (i, float) for i in range(len(self._column_names)) ), {}
+          inferred_dtypes, inferred_converters = { i: float for i in range(len(self._column_names)) }, {}
 
         assert len(self._column_names) == len(inferred_dtypes.keys()), "The number of columns in the header and first data row do not match."
         if dtypes is None:
@@ -114,9 +116,9 @@ class PDataSingle():
           converters = inferred_converters
 
         assert len(self._column_names) == len(dtypes.keys()), "The number of columns in the header and number of parsed dtypes do not match."
-        dtypes = list( dtypes[i] for i in range(len(dtypes.keys())) )
+        dtypes = [ dtypes[i] for i in range(len(dtypes.keys())) ]
 
-        if "first_data_row" in header.keys():
+        if "first_data_row" in header:
 
           # Parse the footer as well, if any
           f.seek(0, io.SEEK_END)
@@ -148,16 +150,16 @@ class PDataSingle():
             # In numpy arrays, arbitrary length strings should have type object instead.
             # Also decode the byte strings.
             for j in range(len(dtypes)):
-              if dtypes[j] is str and j not in converters.keys():
+              if dtypes[j] is str and j not in converters:
                 dtypes[j] = object
                 converters[j] = PDataSingle._decode
 
             self._data = np.genfromtxt(f,
                                      delimiter="\t",
                                      comments="#",
-                                     converters=dict( (f"col{i}", c) for i,c in converters.items() ),
+                                     converters={ f"col{i}": c for i,c in converters.items() },
                                      dtype=dtypes,
-                                     names=list(f"col{i}" for i in range(len(self._column_names))) )
+                                     names=[f"col{i}" for i in range(len(self._column_names))] )
 
             # If the data contains just a single row, genfromtxt returns a 0D array! Fortunately reshaping still works.
             # Note: In Numpy >= 1.23.0, setting ndmin for genfromtxt might also solve this but that remains untested.
@@ -172,7 +174,7 @@ class PDataSingle():
 
         else:
           logging.warning(f"No data rows in tabular_data of {self._path}")
-          self._data = np.array([], dtype=np.dtype(list( (f"col{i}", dt) for i,dt in enumerate(dtypes) )))
+          self._data = np.array([], dtype=np.dtype([ (f"col{i}", dt) for i,dt in enumerate(dtypes) ]))
           self._footer = {}
 
         #print("\n" + repr(self._data)); time.sleep(0.1)
@@ -217,7 +219,7 @@ class PDataSingle():
           with open(os.path.join(path, fname)) as f:
             add_snapshot_diff(row, f)
 
-      if "snapshot_diffs_preceding_rows" in self._footer.keys():
+      if "snapshot_diffs_preceding_rows" in self._footer:
         # Check that snapshot diff rows parsed from file names match the info in the footer
         assert all( i==j for i,j in zip(self._footer["snapshot_diffs_preceding_rows"],
                                         [ r for r,s in self._snapshots[1:] ] )
@@ -384,7 +386,7 @@ class PDataSingle():
             converters[i] = lambda x: PDataSingle._parse_timestamp(PDataSingle._decode(x))
           else:
             dtypes[i] = datetime.datetime
-            converters[i] = lambda x: dtypes[i].strptime(PDataSingle._decode(x), '%Y-%m-%d %H:%M:%S.%f')
+            converters[i] = lambda x, i=i: dtypes[i].strptime(PDataSingle._decode(x), '%Y-%m-%d %H:%M:%S.%f')
         else:
           if dt not in [ "None" ]:
             logging.warning(f"Column {i} dtype = {dt} unrecognized. Falling back to string.")
@@ -447,7 +449,7 @@ class PDataSingle():
           # Append one more chunk to tail
           f.seek(-min(f.tell(), (1 + (len(tail)>0))*chunk_size), os.SEEK_CUR)
           tail = f.read(chunk_size) + tail
-        except IOError:
+        except OSError:
           # Read entire file into tail
           logging.debug(f"Could not read footer in chunks from end of file object {f} --> Reading entire file.")
           f.seek(0)
@@ -504,7 +506,7 @@ class PDataSingle():
       return r
 
 
-class DataView():
+class DataView:
     '''
     Class for post-processing measurement data. Main features are:
       * Concatenating multiple separate data objects
@@ -578,7 +580,7 @@ class DataView():
         if is_pdatasingle_like(data): # data is a single Data object
           self._dimensions = data.dimension_names()
           self._units = dict(zip(data.dimension_names(), data.dimension_units()))
-          unmasked = dict( (dim, data[dim]) for dim in data.dimension_names() )
+          unmasked = { dim: data[dim] for dim in data.dimension_names() }
 
           if source_column_name is not None:
             n = get_source_column_name(data)
@@ -615,12 +617,12 @@ class DataView():
               try:
                 unmasked[dim].append(dat[dim])
               except KeyError:
-                logging.warning(f"Dimension {dim} does not exist in data object {str(dat)}. Omitting the dimension.")
+                logging.warning(f"Dimension {dim} does not exist in data object {dat!s}. Omitting the dimension.")
                 del unmasked[dim]
                 break
 
             # concatenate rows from all files
-            if dim in unmasked.keys():
+            if dim in unmasked:
               unmasked[dim] = np.concatenate(unmasked[dim]) if len(unmasked[dim])>0 else np.array([])
 
           # add a column that specifies the source data file
@@ -664,7 +666,7 @@ class DataView():
         # Initialize masks
         self._data = unmasked
         self._mask = np.zeros(0 if len(unmasked.keys())==0 else
-                              len(unmasked[list(unmasked.keys())[0]]), dtype=bool)
+                              len(unmasked[next(iter(unmasked.keys()))]), dtype=bool)
         self._mask_stack = []
 
         self.set_mask(False)
@@ -821,7 +823,7 @@ class DataView():
         try:
           previous_mask = self._mask_stack.pop()
         except IndexError as e:
-          raise Exception("Trying to pop empty mask stack: %s" % e)
+          raise IndexError("Trying to pop empty mask stack: %s" % e)
 
         self.set_mask(previous_mask)
         return current_mask
@@ -837,7 +839,7 @@ class DataView():
         masked rows as well.)
         '''
         # Removing the real data rows themselves is easy.
-        for d in self._data.keys():
+        for d in self._data:
           self._data[d] = self._data[d][~(self._mask)]
 
         # but we have to also adjust the comment & settings line numbers
@@ -860,7 +862,7 @@ class DataView():
           self._virtual_dims[name] = { 'fn': dim['fn'], 'cached_array': cached_arr }
 
         # finally remove the obsolete mask(s)
-        self._mask = np.zeros(len(self._data[list(self._data.keys())[0]]), dtype=bool)
+        self._mask = np.zeros(len(self._data[next(iter(self._data.keys()))]), dtype=bool)
         self._mask_stack = []
 
     def single_valued_parameter(self, param):
@@ -873,7 +875,7 @@ class DataView():
         params = OrderedDict()
         for p in self.dimensions():
           try: params[p] = self.single_valued_parameter(p)
-          except: pass # noqa: E722
+          except (AssertionError, TypeError): continue
         return params
 
     def sweeps(self, sweep_dimension, use_sweep_direction = None):
@@ -929,7 +931,7 @@ class DataView():
         if use_sweep_direction:
           for i in range(1,len(dx)):
               if i+1 < len(dx) and dx[i] == 0: dx[i]=dx[i+1] # this is necessary to detect changes in direction, when the end point is repeated
-          change_in_sign = (2 + np.array(np.where(dx[1:] * dx[:-1] < 0),dtype=int).reshape((-1))).tolist()
+          change_in_sign = (2 + np.array(np.where(dx[1:] * dx[:-1] < 0),dtype=int).reshape(-1)).tolist()
 
           # the direction changing twice in a row means that sweeps are being done repeatedly
           # in the same direction.
@@ -943,7 +945,7 @@ class DataView():
 
           sweeps = np.concatenate((start_indices, stop_indices)).reshape((2,-1)).T
         else:
-          change_in_sdim = 1 + np.array(np.where(dx != 0)).reshape((-1))
+          change_in_sdim = 1 + np.array(np.where(dx != 0)).reshape(-1)
           if len(change_in_sdim) == 0: return [ slice(0, len(sdim)) ]
 
           start_indices = np.concatenate(([0], change_in_sdim))
@@ -990,7 +992,7 @@ class DataView():
         kwargs:
           deep_copy -- copy the returned data so that it is safe to modify it.
         '''
-        if name in self._virtual_dims.keys():
+        if name in self._virtual_dims:
             d = self._virtual_dims[name]['cached_array']
             if d is None: d = self._virtual_dims[name]['fn'](self)
             if len(d) == len(self._mask): # The function may return masked or unmasked data...
@@ -1007,7 +1009,7 @@ class DataView():
         if deep_copy: d = d.copy()
         return d
 
-    non_numpy_array_warning_given = []
+    non_numpy_array_warning_given = [] # noqa: RUF012 - intentionally shared between instances
     def add_virtual_dimension(self, name, units="", fn=None, arr=None, comment_regex=None, from_set=None, dtype=float, preparser=None, cache_fn_values=True, return_result=False):
         '''
         Makes a computed vector accessible as self[name].
@@ -1052,7 +1054,7 @@ class DataView():
             # pre-allocate an array for the values
             try:
               if issubclass(dtype, str):
-                raise Exception('Do not store strings in numpy arrays (because it "works" but the behavior is unintuitive, i.e. only the first character is stored if you just specify dtype=str).')
+                raise TypeError('Do not store strings in numpy arrays (because it "works" but the behavior is unintuitive, i.e. only the first character is stored if you just specify dtype=str).')
               vals = np.zeros(len(self._mask), dtype=dtype)
               if dtype is float: vals += np.nan # initialize to NaN instead of zeros
             except: # noqa: E722
@@ -1078,13 +1080,8 @@ class DataView():
                 # These might not all have valid syntax for preparser/dtype()
                 # so it's best to only parse the one that matters (the last one).
                 v = set_vals.prev_val
-                try:
-                  if preparser is not None: v = preparser(v)
-                  v = dtype(v)
-                except:
-                  #logging.exception('Could not convert the parsed value (%s) to the specifed data type (%s).'
-                  #                  % (v, dtype))
-                  raise
+                if preparser is not None: v = preparser(v)
+                v = dtype(v)
 
                 if isinstance(vals, np.ndarray): vals[set_vals.prev_match_on_row:up_to_row] = v
                 else: vals[set_vals.prev_match_on_row:up_to_row] = ( v for jjj in range(up_to_row-set_vals.prev_match_on_row) )
@@ -1135,7 +1132,7 @@ class DataView():
           self._units[name] = units
 
     def remove_virtual_dimension(self, name):
-        if name in self._virtual_dims.keys():
+        if name in self._virtual_dims:
             del self._virtual_dims[name]
         else:
             logging.warning('Virtual dimension "%s" does not exist.' % name)
@@ -1144,7 +1141,7 @@ class DataView():
         self._virtual_dims = {}
 
     def to_xarray(self, values, coords, fill_value=np.nan,
-                  coarse_graining={}, include_single_valued_params=True):
+                  coarse_graining=None, include_single_valued_params=True):
         """Create an N-dimensional xarray DataSet out of values, where N is
            equal to the number of coordinates and values are specified
            as a list of dataview dimension names, or (<data variable
@@ -1189,6 +1186,7 @@ class DataView():
         coord_values = OrderedDict((c, self[c]) for c in coords )
 
         # Merge similar coordinates
+        if coarse_graining is None: coarse_graining = {}
         for c,delta in coarse_graining.items():
           m = np.ones(len(coords[c]), dtype=bool) # indices to keep
           rng = np.arange(len(m), dtype=int)
@@ -1227,7 +1225,7 @@ class DataView():
 
         # Replace special characters by underscores in dimension names
         special_chars = r"[\s\-+%=/*&]"
-        sanitized_name = dict((k, k) for k in itertools.chain(coords.keys(), values.keys()))
+        sanitized_name = {k: k for k in itertools.chain(coords.keys(), values.keys())}
         for i,c in enumerate(coords.keys()):
           if re.search(special_chars, c) is not None:
             new_c = re.sub(special_chars, "_", c, count=len(c))
@@ -1240,13 +1238,13 @@ class DataView():
         # datapoint (same as in DataView)
         import pandas
         frame = pandas.DataFrame(dict(itertools.chain(
-          ( (sanitized_name[c], coord_values[c]) for c in coords.keys() ),
+          ( (sanitized_name[c], coord_values[c]) for c in coords ),
           ( (sanitized_name[n], v[0]) for n,v in values.items() )
         )))
 
         # Use pivot to efficiently "unstack" the data into an
         # xarray-style n-dimensional array
-        pvt = frame.pivot(index=[sanitized_name[c] for c in coords.keys()],
+        pvt = frame.pivot(index=[sanitized_name[c] for c in coords],
                           columns=[])
 
         # Check for duplicate values
@@ -1257,7 +1255,7 @@ class DataView():
         # Convert to xarray and add metadata
         #dataset = xarray.Dataset.from_dataframe(pvt)
         dataset = pvt.to_xarray()
-        coord_units = dict( (sanitized_name[c], self.units(c)) for c in coords.keys() )
+        coord_units = { sanitized_name[c]: self.units(c) for c in coords }
         for n,v in values.items():
           dataset[sanitized_name[n]].attrs["units"] = v[1]
           dataset[sanitized_name[n]].attrs["coord_units"] = coord_units

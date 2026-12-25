@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # pdata documentation build configuration file, created by
 # sphinx-quickstart.
@@ -12,8 +11,8 @@
 # All configuration values have a default; values that are commented out
 # serve to show the default.
 
-import sys
 import os
+import sys
 
 # If extensions (or modules to document with autodoc) are in another directory,
 # add these directories to sys.path here. If the directory is relative to the
@@ -52,10 +51,11 @@ source_suffix = '.rst'
 master_doc = 'index'
 
 import datetime
-from pdata._metadata import __version__, __author__
+
+from pdata._metadata import __author__, __version__
 
 # General information about the project.
-project = u'pdata'
+project = 'pdata'
 copyright = f'2016-{datetime.datetime.now().year}, {__author__}'
 
 # The version info for the project you're documenting, acts as replacement for
@@ -208,7 +208,7 @@ latex_elements = {
 # (source start file, target name, title,
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
-  ('index', '[pdata.tex', u'pdata Documentation',
+  ('index', '[pdata.tex', 'pdata Documentation',
    __author__, 'manual'),
 ]
 
@@ -238,7 +238,7 @@ latex_documents = [
 # One entry per manual page. List of tuples
 # (source start file, name, description, authors, manual section).
 man_pages = [
-    ('index', 'pdata', u'pdata Documentation',
+    ('index', 'pdata', 'pdata Documentation',
      [__author__], 1)
 ]
 
@@ -252,7 +252,7 @@ man_pages = [
 # (source start file, target name, title, author,
 #  dir menu entry, description, category)
 texinfo_documents = [
-  ('index', 'pdata', u'pdata Documentation',
+  ('index', 'pdata', 'pdata Documentation',
    __author__, 'pdata', 'Procedural data storage.',
    'Miscellaneous'),
 ]
