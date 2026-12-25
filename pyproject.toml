@@ -53,6 +53,10 @@ pdata = [
     "static/*.html",
 ]
 
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["test"]
+
 [tool.coverage.run]
 # Measure the installed pdata package (Python sources; the compiled
 # fast_parser C extension cannot be line-traced and is simply absent).

@@ -25,7 +25,7 @@ jobs:
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install build coverage
+          pip install build coverage pytest
 
       - name: Build wheel
         run: python -m build --wheel
@@ -35,7 +35,6 @@ jobs:
           pip install --force-reinstall dist/*.whl
 
       - name: Run Python tests with coverage
-        working-directory: test
         run: |
-          coverage run --rcfile ../pyproject.toml -m unittest discover -s . -p "test_*.py"
-          coverage report --rcfile ../pyproject.toml
+          coverage run --rcfile pyproject.toml -m pytest
+          coverage report --rcfile pyproject.toml
