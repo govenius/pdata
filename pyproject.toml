@@ -56,6 +56,11 @@ pdata = [
 [tool.pytest.ini_options]
 addopts = "-q"
 testpaths = ["test"]
+filterwarnings = [
+  # Third-party noise: traitlets' py3/traitlets-4.1 compat layer, hit via
+  # ipylab when test_save_notebook_classic_notebook mocks the frontend.
+  "ignore:Traits should be given as instances:DeprecationWarning",
+]
 
 [tool.coverage.run]
 # Measure the installed pdata package (Python sources; the compiled

@@ -77,11 +77,11 @@ def resample_onto_regular_grid(traces, dx_min=None):
   # Leave parts outside the domain of each trace as np.nan
   for i,t in enumerate(traces):
     sorted_trace = t[ np.real(t[:,0]).argsort() ] # required by interp
-    first_col = int(np.round((sorted_trace[0,0] - x_min)/dx))
+    first_col = int(np.round((np.real(sorted_trace[0,0]) - x_min)/dx))
     cols_in_trace = int(1 + np.real(sorted_trace[-1,0] - sorted_trace[0,0])/dx)
 
     if cols_in_trace == 1:
-      img[i,first_col] = sorted_trace[0,1]
+      img[i,first_col] = np.real(sorted_trace[0,1])
     else:
       img[i,first_col:first_col+cols_in_trace] = interp1d(
         np.real(sorted_trace[0,0]) + dx*np.arange(cols_in_trace),
@@ -129,7 +129,7 @@ def interp1d(x, xp, fp):
   result = np.zeros(len(x)) + np.nan
   within_bounds = (x >= xp.min()) * (x <= xp.max())
   if not within_bounds.max(): return result
-  result[within_bounds] = fp[np.abs(
+  result[within_bounds] = np.real(fp[np.abs(
     x[within_bounds] - np.broadcast_to(xp, (within_bounds.sum(), len(xp))).transpose()
-  ).argmin(axis=0)]
+  ).argmin(axis=0)])
   return result
