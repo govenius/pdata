@@ -165,7 +165,7 @@ class Measurement:
       elif len(x) == 4:
         c,u,f,dt = x
       else:
-        raise ValueError('Did not understand column specification: %s' % (x,))
+        raise ValueError(f'Did not understand column specification: {x}')
 
       from pdata.analysis.dataview import column_name_regex, column_unit_regex
       assert re.match(f"^{column_name_regex}$", c) is not None, f"Column name '{c}' contains unexpected characters. It does not match the regular expression '^{column_name_regex}$'."
@@ -199,7 +199,7 @@ class Measurement:
     i = 2
     self._target_dir = os.path.join(parent_dir, target)
     while os.path.exists(self._target_dir):
-      self._target_dir = os.path.join(parent_dir, '%s_%d' % (target, i))
+      self._target_dir = os.path.join(parent_dir, f"{target}_{i}")
       i += 1
 
     self._check_for_manual_abort()
@@ -273,7 +273,7 @@ class Measurement:
        specified in __init__.
     '''
 
-    for k in data: assert k in self._columns, '"%s" is not a column in the data table.' % k
+    for k in data: assert k in self._columns, f'"{k}" is not a column in the data table.'
 
     for k in self._columns: assert k in data, f'data must contain "{k}" as a key.'
 
@@ -336,7 +336,7 @@ class Measurement:
       i = 0
       while True:
         fname = os.path.join(self._target_dir,
-                             'snapshot.row-%u.diff%u.json' % (self._npoints_total, i))
+                             f"snapshot.row-{self._npoints_total}.diff{i}.json")
         if not os.path.exists(fname): break
 
       self._snapshot_diff_rows.append(self._npoints_total)
@@ -383,7 +383,7 @@ class Measurement:
     self._log_file_handler.setFormatter(formatter)
 
     logging.getLogger().addHandler(self._log_file_handler)
-    logging.debug('Added log_file_handler. path="%s", formatter="%s"' % (fn, str(formatter)))
+    logging.debug(f'Added log_file_handler. path="{fn}", formatter="{formatter!s}"')
 
   def _close_dat_file(self):
     self._dat_file.close()
@@ -462,7 +462,7 @@ class Measurement:
     with open(os.path.join(self._target_dir, 'README'), 'w') as f:
       f.write('This data directory was created by the '
               'pdata.procedural_data module at\n'
-              '%s.\n\n' % datetime.datetime.now())
+              f'{datetime.datetime.now()}\n\n')
 
       f.write('The docsctring of the main Measurement class '
               'describes the data format:\n\n')
@@ -531,5 +531,5 @@ def abort_measurements():
   be called from an independent process running on the same machine.
   '''
   with open(abort_signal_file, 'w') as f:
-    f.write('Manual abort called for at %s\n' % datetime.datetime.now())
+    f.write(f'Manual abort called for at {datetime.datetime.now()}\n')
     f.flush(); os.fsync(f.fileno()) # Try to ensure OS writes the file before returning

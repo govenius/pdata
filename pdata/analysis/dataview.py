@@ -143,7 +143,7 @@ class PDataSingle:
 
             self._data = tabular_data_parser.parse_tabular_data(f.read(), dtypes, chunk_size=chunk_size)
 
-            assert len(self._data.keys()) == len(self._column_names), 'Unexcepted number of data columns: %s vs %s' % (len(self._data.keys()), len(self._column_names))
+            assert len(self._data.keys()) == len(self._column_names), f'Unexcepted number of data columns: {len(self._data.keys())} vs {len(self._column_names)}'
 
           else:
 
@@ -168,7 +168,7 @@ class PDataSingle:
             except TypeError:
               self._data = self._data.reshape((-1,))
 
-            assert len(self._data[0]) == len(self._column_names), 'Unexcepted number of data columns: %s vs %s' % (len(self._data[0]), len(self._column_names))
+            assert len(self._data[0]) == len(self._column_names), f'Unexcepted number of data columns: {len(self._data[0])} vs {len(self._column_names)}'
 
             self._structured_data = self._data
 
@@ -606,12 +606,12 @@ class DataView:
             unmasked[dim] = []
             for dat in data:
               if len(dat.dimension_names()) == 0:
-                logging.warning("%s seems to contain zero columns. Skipping it..." % (dat.filename()))
+                logging.warning(f"{dat.filename()} seems to contain zero columns. Skipping it...")
                 continue
 
               n_rows = dat.npoints()
               if n_rows == 0:
-                logging.info("%s seems to contain zero rows. Skipping it..." % (dat.filename()))
+                logging.info(f"{dat.filename()} seems to contain zero rows. Skipping it...")
                 continue
 
               try:
@@ -802,7 +802,7 @@ class DataView:
         full_mask = old_mask.copy()
         full_mask[~old_mask] = new_mask
 
-        logging.debug("# of masked/unmasked rows = %d/%d" % (full_mask.astype(int).sum(), (~full_mask).astype(int).sum()))
+        logging.debug(f"# of masked/unmasked rows = {full_mask.astype(int).sum()}/{(~full_mask).astype(int).sum()}")
         self.set_mask(full_mask)
 
     def push_mask(self, mask, unmask_instead = False):
@@ -823,7 +823,7 @@ class DataView:
         try:
           previous_mask = self._mask_stack.pop()
         except IndexError as e:
-          raise IndexError("Trying to pop empty mask stack: %s" % e)
+          raise IndexError(f"Trying to pop empty mask stack: {e}")
 
         self.set_mask(previous_mask)
         return current_mask
@@ -868,7 +868,7 @@ class DataView:
     def single_valued_parameter(self, param):
         ''' If all values in the (virtual) dimension "param" are the same, return that value. '''
         assert len(np.unique(self[param])) == 1 or (all(np.isnan(self[param])) and len(self[param]) > 0), \
-            '%s is not single valued for the current unmasked rows: %s' % (param, np.unique(self[param]))
+            f"'{param}' is not single valued for the current unmasked rows: {np.unique(self[param])}"
         return self[param][0]
 
     def all_single_valued_parameters(self):
@@ -924,9 +924,9 @@ class DataView:
           use_sweep_direction = ( np.abs(dx).astype(int).sum() > len(dx)/4. )
 
         if use_sweep_direction:
-          logging.info("Assuming '%s' is swept." % sweep_dimension)
+          logging.info(f"Assuming '{sweep_dimension}' is swept.")
         else:
-          logging.info("Assuming '%s' stays constant within a sweep." % sweep_dimension)
+          logging.info(f"Assuming '{sweep_dimension}' stays constant within a sweep.")
 
         if use_sweep_direction:
           for i in range(1,len(dx)):
@@ -970,7 +970,7 @@ class DataView:
         sel = sweeps[sl]
         sel = [sel] if isinstance(sel, slice) else sel
         for s in sel:
-            logging.debug("%smasking start: %d, stop %d" % ('un' if unmask_instead else '', s.start, s.stop))
+            logging.debug(f"{'un' if unmask_instead else ''}masking start: {s.start}, stop {s.stop}")
             row_mask[s.start:s.stop] = True
         self.mask_rows(~row_mask if unmask_instead else row_mask)
 
@@ -1034,7 +1034,7 @@ class DataView:
           cache_fn_values -- evaluate fn(self) immediately for the entire (unmasked) array and cache the result
           return_result   -- return the result directly as an (nd)array instead of adding it as a virtual dimension
         '''
-        logging.debug('adding virtual dimension "%s"' % name)
+        logging.debug(f'adding virtual dimension "{name}"')
 
         assert (fn is not None) + (arr is not None) + (comment_regex is not None) + (from_set is not None) == 1, 'You must specify exactly one of "fn", "arr", or "comment_regex".'
 
@@ -1059,7 +1059,7 @@ class DataView:
               if dtype is float: vals += np.nan # initialize to NaN instead of zeros
             except: # noqa: E722
               if name not in self.non_numpy_array_warning_given:
-                logging.info("%s does not seem to be a numpy data type. The virtual column '%s' will be a native python array instead, which may be slow." % (str(dtype), name))
+                logging.info(f"{dtype!s} does not seem to be a numpy data type. The virtual column '{name}' will be a native python array instead, which may be slow.")
                 self.non_numpy_array_warning_given.append(name)
               vals = [None for jjj in range(len(self._mask))]
 
@@ -1085,7 +1085,7 @@ class DataView:
 
                 if isinstance(vals, np.ndarray): vals[set_vals.prev_match_on_row:up_to_row] = v
                 else: vals[set_vals.prev_match_on_row:up_to_row] = ( v for jjj in range(up_to_row-set_vals.prev_match_on_row) )
-                logging.debug('Setting value for rows %d:%d = %s' % (set_vals.prev_match_on_row, up_to_row, v))
+                logging.debug(f"Setting value for rows {set_vals.prev_match_on_row}:{up_to_row} = {v}")
 
               set_vals.prev_match_on_row = up_to_row
               set_vals.prev_val = new_val
@@ -1105,13 +1105,12 @@ class DataView:
                 #logging.debug('Match on row %d: "%s"' % (rowno, commentstr))
 
                 if len(m.groups()) != 1:
-                  logging.warning('Did not get a unique match (%s) in comment (%d): %s'
-                               % (str(m.groups()), rowno, commentstr))
+                  logging.warning(f"Did not get a unique match ({m.groups()}) in comment ({rowno}): {commentstr}")
                 new_val = m.group(1)
 
               set_vals(up_to_row=rowno, new_val=new_val)
 
-            logging.debug('Setting value for (remaining) rows %d: = %s' % (set_vals.prev_match_on_row, set_vals.prev_val))
+            logging.debug(f"Setting value for (remaining) rows {set_vals.prev_match_on_row}: = {set_vals.prev_val}")
             set_vals(up_to_row=len(vals), new_val=None)
             
 
@@ -1135,7 +1134,7 @@ class DataView:
         if name in self._virtual_dims:
             del self._virtual_dims[name]
         else:
-            logging.warning('Virtual dimension "%s" does not exist.' % name)
+            logging.warning(f'Virtual dimension "{name}" does not exist.')
 
     def remove_virtual_dimensions(self):
         self._virtual_dims = {}
