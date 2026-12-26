@@ -27,6 +27,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install build coverage pytest
 
+      # Pinned so that new ruff rule releases don't break CI
+      # unannounced; bump this when upgrading ruff.
+      - name: Run ruff
+        run: pip install ruff==0.17.8 && ruff check .
+
       - name: Build wheel
         run: python -m build --wheel
 
