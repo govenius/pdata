@@ -16,22 +16,32 @@ maintainable in the long term:
 * We raise loud warnings (or exceptions) if we are not sure what the
   user wants.
 
-Testing
--------
+Testing and linting
+-------------------
 
 pdata includes basic integration tests that verify high-level
-functionality (see the test files in :file:`test/`). **Please run
-these tests whenever you create a commit/pull request**, to double
-check that you did not accidentally break something::
+functionality (see the test files in :file:`test/`). If it's easy,
+please run them before submitting a pull request, to double check
+that nothing accidentally broke::
 
-  cd test
-  python -m unittest discover -s . -p "test_*.py"
+  python -m pytest
 
-Ideally, pull requests addressing bugs would include a new regression
-test that fails (passes) before (after) your fix.
+This prints a one-line summary and only shows details for failures;
+add ``-v`` to see each test as it runs.
 
-**Contributions adding automated tests of any kind are highly
-welcome!**
+If you're fixing a bug, it's a nice bonus to include a regression
+test that fails without the fix.
+
+Contributions adding automated tests of any kind are always welcome!
+
+For linting, the project uses `ruff <https://docs.astral.sh/ruff/>`_.
+If you'd like to check your changes locally::
+
+  pip install ruff
+  ruff check .
+
+It's appreciated when everything it points out gets fixed, but
+fixing just the lines you changed is enough.
 
 
 Licenses
