@@ -42,7 +42,7 @@ dependencies = [
 ]
 
 [tool.setuptools]
-packages = ["pdata", "pdata.analysis"]
+packages = ["pdata", "pdata.analysis", "pdata.analysis.fast_parser"]
 
 [tool.setuptools.dynamic]
 version = { attr = "pdata._metadata.__version__" }
