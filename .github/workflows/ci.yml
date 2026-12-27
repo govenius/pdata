@@ -38,6 +38,7 @@ jobs:
       - name: Install wheel
         run: |
           pip install --force-reinstall dist/*.whl
+	  rm -rf pdata # Delete the source tree to make sure it doesn't shadow the installed .whl
 
       - name: Run Python tests with coverage
         run: |
